@@ -10,7 +10,7 @@ import { asyncBufferFromFile, parquetRead, parquetReadObjects } from '../src/nod
 async function readChunks(options) {
   /** @type {(ColumnData | DictionaryColumnData)[]} */
   const chunks = []
-  await parquetRead({ ...options, chunkFormat: 'dictionary', onChunk: chunk => chunks.push(chunk) })
+  await parquetRead({ ...options, chunkFormat: 'dictionary', onChunk(chunk) { chunks.push(chunk) } })
   return chunks.sort((a, b) => a.rowStart - b.rowStart)
 }
 
@@ -87,7 +87,24 @@ describe('parquetRead dictionary chunks', () => {
     expectRows(chunks, await parquetReadObjects({ file, columns }))
   })
 
-  it('rejects when a dictionary chunk callback throws', async () => {
+  it('keeps parser-returned byte views within the dictionary page', async () => {
+    const file = await asyncBufferFromFile(mixedFixture)
+    const chunks = await readChunks({
+      file,
+      columns: ['label'],
+      rowEnd: 1,
+      parsers: { stringFromBytes: bytes => bytes },
+    })
+    const chunk = chunks[0]
+    if (!('dictionary' in chunk)) throw new Error('expected dictionary indices')
+    const entries = chunk.dictionary
+    if (!Array.isArray(entries)) throw new Error('expected byte-array entries')
+    const pageSize = entries.reduce((size, entry) => size + 4 + entry.byteLength, 0)
+    expect(entries[0].buffer.byteLength).toBe(pageSize)
+    expect(entries.every(entry => entry.buffer === entries[0].buffer)).toBe(true)
+  })
+
+  it('rejects when a dictionary chunk callback throws synchronously', async () => {
     const file = await asyncBufferFromFile(mixedFixture)
     const err = new Error('consumer failed')
     await expect(parquetRead({
@@ -95,6 +112,20 @@ describe('parquetRead dictionary chunks', () => {
       columns: ['id'],
       chunkFormat: 'dictionary',
       onChunk() { throw err },
+    })).rejects.toBe(err)
+  })
+
+  it('rejects when a dictionary chunk callback fails asynchronously', async () => {
+    const file = await asyncBufferFromFile(mixedFixture)
+    const err = new Error('consumer failed')
+    await expect(parquetRead({
+      file,
+      columns: ['id'],
+      chunkFormat: 'dictionary',
+      async onChunk() {
+        await Promise.resolve()
+        throw err
+      },
     })).rejects.toBe(err)
   })
 })

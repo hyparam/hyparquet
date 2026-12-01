@@ -1,5 +1,5 @@
 /**
- * @import {AsyncPages, AsyncRowGroup, BaseParquetReadOptions, DecodedArray, DictionaryParquetReadOptions, ParquetReadOptions, ParquetRow, rowIndex as RowIndex} from '../src/types.js'
+ * @import {AsyncRowGroup, BaseParquetReadOptions, DecodedArray, DictionaryParquetReadOptions, ParquetReadOptions, ParquetRow, rowIndex as RowIndex} from '../src/types.js'
  */
 
 import { columnsNeededForFilter, matchFilter } from './filter.js'
@@ -84,48 +84,39 @@ export async function parquetRead(options) {
   const assembled = asyncGroups.map(arg => assembleAsync(arg, schemaTree, options.parsers))
 
   // Emit each column as it arrives.
-  if (onChunk) {
-    const deliverChunk = onChunk
-    const deliverDictionaryChunk = preserveDictionary ? options.onChunk : undefined
+  if (preserveDictionary) {
+    const deliverChunk = options.onChunk
     for (const asyncGroup of assembled) {
       for (const asyncColumn of asyncGroup.asyncColumns) {
-        /**
-         * @param {AsyncPages} result
-         * @returns {AsyncPages}
-         */
-        function emit(result) {
+        asyncColumn.data = asyncColumn.data.then(async result => {
           const { data, skipped, dictionaryChunks } = result
           const columnName = asyncColumn.pathInSchema[0]
           let rowStart = asyncGroup.groupStart + skipped
-          if (deliverDictionaryChunk && dictionaryChunks) {
-            for (const chunk of dictionaryChunks) {
-              if ('dictionary' in chunk) {
-                const rowEnd = rowStart + chunk.indices.length
-                deliverDictionaryChunk({ columnName, rowStart, rowEnd, ...chunk })
-                rowStart = rowEnd
-              } else {
-                const rowEnd = rowStart + chunk.length
-                deliverChunk({ columnName, rowStart, rowEnd, columnData: chunk })
-                rowStart = rowEnd
-              }
-            }
-          } else {
-            for (const columnData of data) {
-              const rowEnd = rowStart + columnData.length
-              deliverChunk({ columnName, columnData, rowStart, rowEnd })
-              rowStart = rowEnd
-            }
+          for (const chunk of dictionaryChunks ?? data) {
+            const rowEnd = rowStart + ('dictionary' in chunk ? chunk.indices.length : chunk.length)
+            const pending = deliverChunk('dictionary' in chunk ?
+              { columnName, rowStart, rowEnd, ...chunk } :
+              { columnName, rowStart, rowEnd, columnData: chunk })
+            if (pending) await pending
+            rowStart = rowEnd
           }
           return result
-        }
-
-        if (preserveDictionary) {
-          // Include dictionary callback failures in the read promise.
-          asyncColumn.data = asyncColumn.data.then(emit)
-        } else {
-          // Preserve legacy streaming. awaitAllColumns observes read failures.
-          asyncColumn.data.then(emit, () => {})
-        }
+        })
+      }
+    }
+  } else if (onChunk) {
+    for (const asyncGroup of assembled) {
+      for (const asyncColumn of asyncGroup.asyncColumns) {
+        // Preserve legacy streaming. awaitAllColumns observes read failures.
+        asyncColumn.data.then(({ data, skipped }) => {
+          const columnName = asyncColumn.pathInSchema[0]
+          let rowStart = asyncGroup.groupStart + skipped
+          for (const columnData of data) {
+            const rowEnd = rowStart + columnData.length
+            onChunk({ columnName, columnData, rowStart, rowEnd })
+            rowStart = rowEnd
+          }
+        }, () => {})
       }
     }
   }

@@ -63,7 +63,7 @@ export type ParquetReadOptions = BaseParquetReadOptions & (ArrayRowFormat | Obje
 
 export interface DictionaryParquetReadOptions extends Omit<BaseParquetReadOptions, 'onChunk' | 'onPage' | 'filter' | 'filterStrict' | 'includeRowIndex'> {
   chunkFormat: 'dictionary'
-  onChunk: (chunk: ColumnData | DictionaryColumnData) => void
+  onChunk: (chunk: ColumnData | DictionaryColumnData) => Awaitable<void>
   onComplete?: never
   onPage?: never
   filter?: never

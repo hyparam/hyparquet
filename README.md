@@ -222,6 +222,8 @@ Pages in the same Parquet column chunk share their decoded dictionary, and each
 row group can assign different indices. Treat the dictionary, indices, and
 validity bitmap as read-only. This mode is for chunk-only reads without row
 filters and cannot be combined with `onPage` or `onComplete`.
+`onChunk` may return a promise in this mode. `parquetRead` waits for it and
+rejects if the callback throws or its promise rejects.
 
 ### Returned row format
 

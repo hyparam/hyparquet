@@ -26,6 +26,7 @@ import { deserializeTCompactProtocol } from './thrift.js'
 export function readColumn(reader, { groupStart, selectStart, selectEnd }, columnDecoder, onPage, preserveDictionary) {
   const { pathInSchema, schemaPath } = columnDecoder
   const isFlat = isFlatColumn(schemaPath)
+  const keepDictionary = isFlat && preserveDictionary
   /** @type {DecodedArray[]} */
   const chunks = []
   /** @type {(DecodedArray | DictionaryPage)[] | undefined} */
@@ -71,11 +72,11 @@ export function readColumn(reader, { groupStart, selectStart, selectEnd }, colum
     // read page header
     const header = parquetHeader(reader)
     if (header.type === 'DICTIONARY_PAGE') {
-      const { data } = readPage(reader, header, columnDecoder, dictionary, 0)
+      const { data } = readPage(reader, header, columnDecoder, dictionary, 0, keepDictionary)
       if (data) dictionary = convert(data, columnDecoder)
       continue
     }
-    const page = readPage(reader, header, columnDecoder, dictionary, selectStart - rowCount, isFlat && preserveDictionary)
+    const page = readPage(reader, header, columnDecoder, dictionary, selectStart - rowCount, keepDictionary)
     if (page.skipped) {
       // skipped page - just advance row count, don't add to chunks
       if (!chunks.length && !dictionaryChunks) {
@@ -216,8 +217,11 @@ export function readPage(reader, header, columnDecoder, dictionary, pageStart, p
       compressedBytes, Number(header.uncompressed_page_size), codec, compressors
     )
 
-    const reader = { view: new DataView(page.buffer, page.byteOffset, page.byteLength), offset: 0 }
-    const dictArray = readPlain(reader, type, diph.num_values, element.type_length)
+    // Exposed dictionaries can outlive the column read. Give any views returned
+    // by readPlain or a parser only the dictionary page's storage to retain.
+    const bytes = preserveDictionary && page.byteLength !== page.buffer.byteLength ? page.slice() : page
+    const pageReader = { view: new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), offset: 0 }
+    const dictArray = readPlain(pageReader, type, diph.num_values, element.type_length)
     return { skipped: 0, data: dictArray }
   } else {
     throw new Error(`parquet unsupported page type: ${header.type}`)
