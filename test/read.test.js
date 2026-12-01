@@ -639,6 +639,23 @@ describe('parquetRead', () => {
         .rejects.toThrow('simulated read failure')
     })
   })
+
+  it('rejects a missing schema path before starting any reads', async () => {
+    const file = await asyncBufferFromFile('test/files/rowgroups.parquet')
+    const metadata = await parquetMetadataAsync(file)
+    // last column chunk of the last row group names a column not in the schema
+    const lastColumn = metadata.row_groups.at(-1)?.columns.at(-1)?.meta_data
+    if (!lastColumn) throw new Error('expected column metadata')
+    lastColumn.path_in_schema = ['missing']
+    const slice = vi.fn(() => Promise.reject(new Error('simulated read failure')))
+
+    await expectNoUnhandledRejections(async () => {
+      await expect(parquetRead({ file: { byteLength: file.byteLength, slice }, metadata }))
+        .rejects.toThrow('parquet schema element not found: missing')
+    })
+    expect(slice).not.toHaveBeenCalled()
+  })
+
   it('reads the selected pages of all offset-indexed columns together', async () => {
     const file = await asyncBufferFromFile('test/files/dictionary_offset_indexed.parquet')
     const metadata = await parquetMetadataAsync(file)

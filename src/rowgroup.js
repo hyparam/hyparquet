@@ -1,29 +1,25 @@
 /**
- * @import {AsyncColumn, AsyncPages, AsyncRowGroup, ByteRange, ChunkPlan, ColumnDecoder, DecodedArray, GroupPlan, PageLocation, ParquetParsers, ParquetReadOptions, QueryPlan, SchemaTree} from '../src/types.js'
+ * @import {AsyncColumn, AsyncPages, AsyncRowGroup, ByteRange, ChunkPlan, ColumnDecoder, DecodedArray, GroupPlan, PageLocation, ParquetParsers, ParquetReadOptions, SchemaTree} from '../src/types.js'
  */
 
 import { assembleColumn } from './assemble.js'
 import { readColumn } from './column.js'
 import { DEFAULT_PARSERS } from './convert.js'
 import { readOffsetIndex } from './indexes.js'
-import { parquetSchema } from './metadata.js'
 import { coalesceByteRanges, prefetchAsyncBuffer, runLimit } from './plan.js'
-import { getTreePath, isFlatColumn } from './schema.js'
+import { isFlatColumn } from './schema.js'
 import { flatten } from './utils.js'
 
 /**
  * Read a row group from a file-like object.
  *
  * @param {ParquetReadOptions} options
- * @param {QueryPlan} plan
  * @param {GroupPlan} groupPlan
  * @returns {AsyncRowGroup} resolves to column data
  */
-export function readRowGroup(options, { metadata }, groupPlan) {
+export function readRowGroup(options, groupPlan) {
   /** @type {AsyncColumn[]} */
   const asyncColumns = []
-  // build the schema tree once, not per column chunk
-  const schemaTree = parquetSchema(metadata)
 
   // read all offset indexes, then fetch the selected pages of every column
   // together so neighboring pages share one request instead of one per column
@@ -44,7 +40,7 @@ export function readRowGroup(options, { metadata }, groupPlan) {
   let pagedChunkIndex = 0
   for (const chunk of groupPlan.chunks) {
     const { path_in_schema: pathInSchema } = chunk.columnMetadata
-    const schemaPath = getTreePath(schemaTree, pathInSchema)
+    const { schemaPath } = chunk
     const columnDecoder = {
       pathInSchema,
       element: schemaPath[schemaPath.length - 1].element,
