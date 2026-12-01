@@ -17,9 +17,10 @@ import { flatten } from './utils.js'
  * @param {ParquetReadOptions} options
  * @param {QueryPlan} plan
  * @param {GroupPlan} groupPlan
+ * @param {boolean} [preserveDictionary]
  * @returns {AsyncRowGroup} resolves to column data
  */
-export function readRowGroup(options, { metadata }, groupPlan) {
+export function readRowGroup(options, { metadata }, groupPlan, preserveDictionary) {
   /** @type {AsyncColumn[]} */
   const asyncColumns = []
   // build the schema tree once, not per column chunk
@@ -51,6 +52,7 @@ export function readRowGroup(options, { metadata }, groupPlan) {
       schemaPath,
       ...options,
       ...chunk.columnMetadata,
+      preserveDictionary: preserveDictionary && isFlatColumn(schemaPath),
       // merge after options, so a partial parsers object keeps the defaults
       parsers: { ...DEFAULT_PARSERS, ...options.parsers },
     }

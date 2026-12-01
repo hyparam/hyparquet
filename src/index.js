@@ -44,6 +44,8 @@ export { asyncBufferFromUrl, byteLengthFromUrl, cachedAsyncBuffer, flatten, toJs
  * @typedef {import('../src/types.d.ts').ColumnIndex} ColumnIndex
  * @typedef {import('../src/types.d.ts').BoundaryOrder} BoundaryOrder
  * @typedef {import('../src/types.d.ts').ColumnData} ColumnData
+ * @typedef {import('../src/types.d.ts').DictionaryColumnData} DictionaryColumnData
+ * @typedef {import('../src/types.d.ts').DictionaryParquetReadOptions} DictionaryParquetReadOptions
  * @typedef {import('../src/types.d.ts').SubColumnData} SubColumnData
  * @typedef {import('../src/types.d.ts').ParquetReadOptions} ParquetReadOptions
  * @typedef {import('../src/types.d.ts').ParquetRow} ParquetRow

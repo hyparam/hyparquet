@@ -191,6 +191,12 @@ await parquetRead({
 })
 ```
 
+When `onChunk` is the only callback and no filter is set, use
+`chunkFormat: 'dictionary'` to keep dictionaries for flat columns. Check
+`'dictionary' in chunk` to find chunks with a decoded `dictionary`, typed
+`indices`, and an optional `validity` bitmap. Plain pages and assembled nested
+columns arrive as `ColumnData`.
+
 ### Returned row format
 
 By default, the `onComplete` function returns an **array** of values for each row: `[value]`. If you would prefer each row to be an **object**:  `{ columnName: value }`, set the option `rowFormat` to `'object'`.

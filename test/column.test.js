@@ -113,6 +113,76 @@ describe('readColumn', () => {
 })
 
 describe('readPage', () => {
+  it('isolates an exposed dictionary from a custom decompressor Buffer', () => {
+    /** @type {SchemaElement[]} */
+    const schema = [
+      { name: 'root', num_children: 1 },
+      { name: 'value', type: 'INT32', repetition_type: 'REQUIRED' },
+    ]
+    const page = Buffer.alloc(24).subarray(8, 16)
+    page.writeInt32LE(7, 0)
+    page.writeInt32LE(9, 4)
+    /** @type {ColumnDecoder} */
+    const decoder = {
+      pathInSchema: ['value'],
+      type: 'INT32',
+      element: schema[1],
+      schemaPath: getSchemaPath(schema, ['value']),
+      parsers: DEFAULT_PARSERS,
+      codec: 'GZIP',
+      compressors: { GZIP: () => page },
+      preserveDictionary: true,
+    }
+    /** @type {PageHeader} */
+    const header = {
+      type: 'DICTIONARY_PAGE',
+      compressed_page_size: 1,
+      uncompressed_page_size: 8,
+      dictionary_page_header: { encoding: 'PLAIN', num_values: 2 },
+    }
+    const reader = { view: new DataView(new ArrayBuffer(1)), offset: 0 }
+    const { data } = readPage(reader, header, decoder, undefined, 0)
+    expect(data).toEqual(Int32Array.of(7, 9))
+    expect(data).toHaveProperty('buffer.byteLength', 8)
+  })
+
+  it('keeps dictionary indices greater than 255', () => {
+    /** @type {SchemaElement[]} */
+    const schema = [
+      { name: 'root', num_children: 1 },
+      { name: 'value', type: 'INT32', repetition_type: 'REQUIRED' },
+    ]
+    /** @type {ColumnDecoder} */
+    const decoder = {
+      pathInSchema: ['value'],
+      type: 'INT32',
+      element: schema[1],
+      schemaPath: getSchemaPath(schema, ['value']),
+      parsers: DEFAULT_PARSERS,
+      codec: 'UNCOMPRESSED',
+      preserveDictionary: true,
+    }
+    /** @type {PageHeader} */
+    const header = {
+      type: 'DATA_PAGE_V2',
+      compressed_page_size: 4,
+      uncompressed_page_size: 4,
+      data_page_header_v2: {
+        num_values: 2,
+        num_nulls: 0,
+        num_rows: 2,
+        encoding: 'RLE_DICTIONARY',
+        definition_levels_byte_length: 0,
+        repetition_levels_byte_length: 0,
+      },
+    }
+    // Nine-bit indices, followed by an RLE run of two copies of index 256.
+    const reader = { view: new DataView(Uint8Array.of(9, 4, 0, 1).buffer), offset: 0 }
+    const dictionary = new Int32Array(257)
+    const { dictionaryPage } = readPage(reader, header, decoder, dictionary, 0)
+    expect(dictionaryPage?.indices).toEqual(Uint16Array.of(256, 256))
+  })
+
   it('skips a v2 page of a nested column by its row count', () => {
     /** @type {SchemaElement[]} */
     const schema = [

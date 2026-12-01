@@ -15,9 +15,10 @@ import { snappyUncompress } from './snappy.js'
  * @param {Uint8Array} bytes raw page data (should already be decompressed)
  * @param {DataPageHeader} daph data page header
  * @param {ColumnDecoder} columnDecoder
+ * @param {boolean} [preserveDictionary]
  * @returns {DataPage} definition levels, repetition levels, and array of values
  */
-export function readDataPage(bytes, daph, { type, element, schemaPath }) {
+export function readDataPage(bytes, daph, { type, element, schemaPath }, preserveDictionary) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const reader = { view, offset: 0 }
   /** @type {DecodedArray} */
@@ -31,7 +32,9 @@ export function readDataPage(bytes, daph, { type, element, schemaPath }) {
 
   // read values based on encoding
   const nValues = daph.num_values - numNulls
-  if (daph.encoding === 'PLAIN') {
+  if (preserveDictionary && daph.encoding.endsWith('_DICTIONARY')) {
+    dataPage = readTypedDictionaryIndices(reader, nValues)
+  } else if (daph.encoding === 'PLAIN') {
     dataPage = readPlain(reader, type, nValues, element.type_length)
   } else if (
     daph.encoding === 'PLAIN_DICTIONARY' ||
@@ -141,9 +144,10 @@ export function decompressPage(compressedBytes, uncompressed_page_size, codec, c
  * @param {Uint8Array} compressedBytes raw page data
  * @param {PageHeader} ph page header
  * @param {ColumnDecoder} columnDecoder
+ * @param {boolean} [preserveDictionary]
  * @returns {DataPage} definition levels, repetition levels, and array of values
  */
-export function readDataPageV2(compressedBytes, ph, columnDecoder) {
+export function readDataPageV2(compressedBytes, ph, columnDecoder, preserveDictionary) {
   const view = new DataView(compressedBytes.buffer, compressedBytes.byteOffset, compressedBytes.byteLength)
   const reader = { view, offset: 0 }
   const { type, element, schemaPath, codec, compressors } = columnDecoder
@@ -180,7 +184,9 @@ export function readDataPageV2(compressedBytes, ph, columnDecoder) {
       if (definitionLevels[i] === maxDefinitionLevel) nValues++
     }
   }
-  if (daph2.encoding === 'PLAIN') {
+  if (preserveDictionary && daph2.encoding.endsWith('_DICTIONARY')) {
+    dataPage = readTypedDictionaryIndices(pageReader, nValues)
+  } else if (daph2.encoding === 'PLAIN') {
     dataPage = readPlain(pageReader, type, nValues, element.type_length)
   } else if (daph2.encoding === 'RLE') {
     // assert(type === 'BOOLEAN')
@@ -213,6 +219,19 @@ export function readDataPageV2(compressedBytes, ph, columnDecoder) {
   }
 
   return { definitionLevels, repetitionLevels, dataPage }
+}
+
+/**
+ * @param {DataReader} reader
+ * @param {number} count
+ * @returns {Uint8Array | Uint32Array}
+ */
+function readTypedDictionaryIndices(reader, count) {
+  if (!count) return new Uint8Array(0)
+  const width = reader.view.getUint8(reader.offset++)
+  const indices = width <= 8 ? new Uint8Array(count) : new Uint32Array(count)
+  if (width) readRleBitPackedHybrid(reader, width, indices, reader.view.byteLength - reader.offset)
+  return indices
 }
 
 /**

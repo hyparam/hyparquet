@@ -171,7 +171,8 @@ describe('parquetRead', () => {
 
   it('read a single column as typed array', async () => {
     const file = await asyncBufferFromFile('test/files/datapage_v2.snappy.parquet')
-    await parquetRead({
+    /** @type {Parameters<typeof parquetRead>[0]} */
+    const options = {
       file,
       columns: ['b'],
       onChunk(chunk) {
@@ -183,7 +184,8 @@ describe('parquetRead', () => {
         })
         expect(chunk.columnData).toBeInstanceOf(Int32Array)
       },
-    })
+    }
+    await parquetRead(options)
   })
 
   it('read a list-like column', async () => {
