@@ -113,6 +113,42 @@ describe('readColumn', () => {
 })
 
 describe('readPage', () => {
+  it('keeps dictionary indices greater than 255', () => {
+    /** @type {SchemaElement[]} */
+    const schema = [
+      { name: 'root', num_children: 1 },
+      { name: 'value', type: 'INT32', repetition_type: 'REQUIRED' },
+    ]
+    /** @type {ColumnDecoder} */
+    const decoder = {
+      pathInSchema: ['value'],
+      type: 'INT32',
+      element: schema[1],
+      schemaPath: getSchemaPath(schema, ['value']),
+      parsers: DEFAULT_PARSERS,
+      codec: 'UNCOMPRESSED',
+    }
+    /** @type {PageHeader} */
+    const header = {
+      type: 'DATA_PAGE_V2',
+      compressed_page_size: 4,
+      uncompressed_page_size: 4,
+      data_page_header_v2: {
+        num_values: 2,
+        num_nulls: 0,
+        num_rows: 2,
+        encoding: 'RLE_DICTIONARY',
+        definition_levels_byte_length: 0,
+        repetition_levels_byte_length: 0,
+      },
+    }
+    // Nine-bit indices, followed by an RLE run of two copies of index 256.
+    const reader = { view: new DataView(Uint8Array.of(9, 4, 0, 1).buffer), offset: 0 }
+    const dictionary = new Int32Array(257)
+    const { dictionaryPage } = readPage(reader, header, decoder, dictionary, 0, true)
+    expect(dictionaryPage?.indices).toEqual(Uint16Array.of(256, 256))
+  })
+
   it('skips a v2 page of a nested column by its row count', () => {
     /** @type {SchemaElement[]} */
     const schema = [

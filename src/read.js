@@ -1,5 +1,5 @@
 /**
- * @import {AsyncRowGroup, BaseParquetReadOptions, DecodedArray, ParquetReadOptions, ParquetRow, rowIndex as RowIndex} from '../src/types.js'
+ * @import {AsyncPages, AsyncRowGroup, BaseParquetReadOptions, DecodedArray, DictionaryParquetReadOptions, ParquetReadOptions, ParquetRow, rowIndex as RowIndex} from '../src/types.js'
  */
 
 import { columnsNeededForFilter, matchFilter } from './filter.js'
@@ -17,6 +17,12 @@ import { concat } from './utils.js'
 export const rowIndex = /** @type {typeof RowIndex} */ (/** @type {unknown} */ (Symbol('rowIndex')))
 
 /**
+ * Read column chunks with their original dictionaries when available.
+ * @overload
+ * @param {DictionaryParquetReadOptions} options
+ * @returns {Promise<void>}
+ */
+/**
  * Read parquet data rows from a file-like object.
  * Reads the minimal number of row groups and columns to satisfy the request.
  *
@@ -25,10 +31,20 @@ export const rowIndex = /** @type {typeof RowIndex} */ (/** @type {unknown} */ (
  * Data is returned in callbacks onComplete, onChunk, onPage, NOT the return promise.
  * See parquetReadObjects for a more convenient API.
  *
+ * @overload
  * @param {ParquetReadOptions} options read options
  * @returns {Promise<void>} resolves when all requested rows and columns are parsed, all errors are thrown here
  */
+/**
+ * @param {ParquetReadOptions | DictionaryParquetReadOptions} options
+ * @returns {Promise<void>} resolves when all requested rows and columns are parsed, all errors are thrown here
+ */
 export async function parquetRead(options) {
+  const preserveDictionary = 'chunkFormat' in options && options.chunkFormat === 'dictionary'
+  if (preserveDictionary && (!options.onChunk || options.onComplete || options.onPage || options.filter || options.includeRowIndex)) {
+    throw new Error('parquet chunkFormat: "dictionary" requires an onChunk-only read without row filters')
+  }
+
   // load metadata if not provided
   options.metadata ??= await parquetMetadataAsync(options.file, options)
 
@@ -54,7 +70,7 @@ export async function parquetRead(options) {
   const prepared = await prepareParquetRead(readOptions)
   const preparedOptions = prepared.options
   const requiresProjection = readColumns !== columns
-  const asyncGroups = readParquetPlan(preparedOptions, prepared.plan)
+  const asyncGroups = readParquetPlan(preparedOptions, prepared.plan, preserveDictionary)
 
   // skip assembly if no onComplete or onChunk, but wait for reading to finish
   if (!onComplete && !onChunk) {
@@ -67,22 +83,49 @@ export async function parquetRead(options) {
   const schemaTree = parquetSchema(preparedOptions.metadata)
   const assembled = asyncGroups.map(arg => assembleAsync(arg, schemaTree, options.parsers))
 
-  // onChunk emit all chunks (don't await). Rejection is surfaced by awaitAllColumns below.
+  // Emit each column as it arrives.
   if (onChunk) {
+    const deliverChunk = onChunk
+    const deliverDictionaryChunk = preserveDictionary ? options.onChunk : undefined
     for (const asyncGroup of assembled) {
       for (const asyncColumn of asyncGroup.asyncColumns) {
-        asyncColumn.data.then(({ data, skipped }) => {
+        /**
+         * @param {AsyncPages} result
+         * @returns {AsyncPages}
+         */
+        function emit(result) {
+          const { data, skipped, dictionaryChunks } = result
+          const columnName = asyncColumn.pathInSchema[0]
           let rowStart = asyncGroup.groupStart + skipped
-          for (const columnData of data) {
-            onChunk({
-              columnName: asyncColumn.pathInSchema[0],
-              columnData,
-              rowStart,
-              rowEnd: rowStart + columnData.length,
-            })
-            rowStart += columnData.length
+          if (deliverDictionaryChunk && dictionaryChunks) {
+            for (const chunk of dictionaryChunks) {
+              if ('dictionary' in chunk) {
+                const rowEnd = rowStart + chunk.indices.length
+                deliverDictionaryChunk({ columnName, rowStart, rowEnd, ...chunk })
+                rowStart = rowEnd
+              } else {
+                const rowEnd = rowStart + chunk.length
+                deliverChunk({ columnName, rowStart, rowEnd, columnData: chunk })
+                rowStart = rowEnd
+              }
+            }
+          } else {
+            for (const columnData of data) {
+              const rowEnd = rowStart + columnData.length
+              deliverChunk({ columnName, columnData, rowStart, rowEnd })
+              rowStart = rowEnd
+            }
           }
-        }, () => {})
+          return result
+        }
+
+        if (preserveDictionary) {
+          // Include dictionary callback failures in the read promise.
+          asyncColumn.data = asyncColumn.data.then(emit)
+        } else {
+          // Preserve legacy streaming. awaitAllColumns observes read failures.
+          asyncColumn.data.then(emit, () => {})
+        }
       }
     }
   }

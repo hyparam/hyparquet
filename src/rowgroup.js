@@ -17,9 +17,10 @@ import { flatten } from './utils.js'
  * @param {ParquetReadOptions} options
  * @param {QueryPlan} plan
  * @param {GroupPlan} groupPlan
+ * @param {boolean} [preserveDictionary]
  * @returns {AsyncRowGroup} resolves to column data
  */
-export function readRowGroup(options, { metadata }, groupPlan) {
+export function readRowGroup(options, { metadata }, groupPlan, preserveDictionary) {
   /** @type {AsyncColumn[]} */
   const asyncColumns = []
   // build the schema tree once, not per column chunk
@@ -61,7 +62,7 @@ export function readRowGroup(options, { metadata }, groupPlan) {
       asyncColumns.push({
         pathInSchema,
         data: prefetchedPages.then(({ file, selections }) =>
-          readSelectedPages({ ...options, file }, groupPlan, selections[chunkIndex], columnDecoder)
+          readSelectedPages({ ...options, file }, groupPlan, selections[chunkIndex], columnDecoder, preserveDictionary)
         ),
       })
     } else {
@@ -71,7 +72,7 @@ export function readRowGroup(options, { metadata }, groupPlan) {
         data: Promise.resolve(options.file.slice(startByte, endByte))
           .then(buffer => {
             const reader = { view: new DataView(buffer), offset: 0 }
-            return readColumn(reader, groupPlan, columnDecoder, options.onPage)
+            return readColumn(reader, groupPlan, columnDecoder, options.onPage, preserveDictionary)
           }),
       })
     }
@@ -133,9 +134,10 @@ function selectedPageRanges(groupPlan, chunk, pages) {
  * @param {GroupPlan} groupPlan
  * @param {{skipped: number, fetches: ByteRange[]}} selection from selectedPageRanges
  * @param {ColumnDecoder} columnDecoder
+ * @param {boolean} [preserveDictionary]
  * @returns {Promise<AsyncPages>}
  */
-async function readSelectedPages(options, groupPlan, { skipped, fetches }, columnDecoder) {
+async function readSelectedPages(options, groupPlan, { skipped, fetches }, columnDecoder, preserveDictionary) {
   /** @type {DataView} */
   let view
   if (fetches.length > 1) {
@@ -163,7 +165,7 @@ async function readSelectedPages(options, groupPlan, { skipped, fetches }, colum
     selectStart: groupPlan.selectStart - skipped,
     selectEnd: groupPlan.selectEnd - skipped,
   } : groupPlan
-  const column = readColumn(reader, adjustedGroupPlan, columnDecoder, options.onPage)
+  const column = readColumn(reader, adjustedGroupPlan, columnDecoder, options.onPage, preserveDictionary)
   return { ...column, skipped: skipped + column.skipped }
 }
 

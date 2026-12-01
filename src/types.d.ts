@@ -61,6 +61,17 @@ interface ObjectRowFormat {
 }
 export type ParquetReadOptions = BaseParquetReadOptions & (ArrayRowFormat | ObjectRowFormat)
 
+export interface DictionaryParquetReadOptions extends Omit<BaseParquetReadOptions, 'onChunk' | 'onPage' | 'filter' | 'filterStrict' | 'includeRowIndex'> {
+  chunkFormat: 'dictionary'
+  onChunk: (chunk: ColumnData | DictionaryColumnData) => void
+  onComplete?: never
+  onPage?: never
+  filter?: never
+  filterStrict?: never
+  includeRowIndex?: never
+  rowFormat?: never
+}
+
 /** Options for a lazy, column-oriented parquet scan. */
 export type ParquetScanOptions = Omit<BaseParquetReadOptions, 'filter' | 'onChunk' | 'onPage' | 'useOffsetIndex' | 'includeRowIndex'> & {
   /** Conservative filter used only to prune physical row ranges. */
@@ -117,6 +128,20 @@ export interface ColumnData {
   columnData: DecodedArray
   rowStart: number
   rowEnd: number // exclusive
+}
+
+export interface DictionaryColumnData extends DictionaryPage {
+  columnName: string
+  rowStart: number
+  rowEnd: number // exclusive
+}
+
+type DictionaryIndices = Uint8Array | Uint16Array | Uint32Array
+
+export interface DictionaryPage {
+  dictionary: DecodedArray
+  indices: DictionaryIndices
+  validity?: Uint8Array
 }
 /**
  * A run of sub-column data (pre-assembly)
@@ -439,6 +464,7 @@ export type DecodedArray =
 export interface PageResult {
   skipped: number
   data?: DecodedArray // rows of a flat column, else non-null values
+  dictionaryPage?: DictionaryPage
   definitionLevels?: Levels
   repetitionLevels?: Levels
 }
@@ -562,6 +588,7 @@ export interface AsyncColumn {
 export interface AsyncPages {
   skipped: number // rows skipped from groupStart to first row of this column data
   data: DecodedArray[] // rows of a flat or assembled column, else non-null values
+  dictionaryChunks?: (DecodedArray | DictionaryPage)[] // replaces data for flat columns with preserved dictionaries
   // nested columns keep their levels until assembled with their sibling leaves
   numRows?: number
   definitionLevels?: Levels // empty if the column is required

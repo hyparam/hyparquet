@@ -155,11 +155,12 @@ async function prepareParquetOptions(options) {
  *
  * @param {BaseParquetReadOptions} options
  * @param {QueryPlan} plan
+ * @param {boolean} [preserveDictionary]
  * @returns {AsyncRowGroup[]}
  */
-export function readParquetPlan(options, plan) {
+export function readParquetPlan(options, plan, preserveDictionary) {
   const readOptions = { ...options, file: prefetchAsyncBuffer(options.file, plan) }
-  return plan.groups.map(group => readRowGroup(readOptions, plan, group))
+  return plan.groups.map(group => readRowGroup(readOptions, plan, group, preserveDictionary))
 }
 
 /**
