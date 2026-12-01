@@ -191,10 +191,11 @@ await parquetRead({
 })
 ```
 
-For unfiltered, chunk-only reads, set `chunkFormat: 'dictionary'` to preserve
-dictionary-encoded scalar pages. In `onChunk`, check `'dictionary' in chunk` to
-access the decoded `dictionary`, typed `indices`, and optional `validity` bitmap.
-Plain pages and assembled nested columns still arrive as `ColumnData`.
+When `onChunk` is the only callback and no filter is set, use
+`chunkFormat: 'dictionary'` to keep dictionaries for flat columns. Check
+`'dictionary' in chunk` to find chunks with a decoded `dictionary`, typed
+`indices`, and an optional `validity` bitmap. Plain pages and assembled nested
+columns arrive as `ColumnData`.
 
 ### Returned row format
 
