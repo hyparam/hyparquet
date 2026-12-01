@@ -2,7 +2,7 @@ import { bloomEligibleColumns, readBloomFilter } from './bloom.js'
 import { canSkipRowGroup, filterPageRanges, pathsNeededForFilter } from './filter.js'
 import { readColumnIndex, readOffsetIndex } from './indexes.js'
 import { parquetSchema } from './metadata.js'
-import { getPhysicalColumns } from './schema.js'
+import { getPhysicalColumns, getTreePath } from './schema.js'
 
 /**
  * @import {AsyncBuffer, BloomFilter, ByteRange, ChunkPlan, ColumnPageStats, FileMetaData, GroupPlan, PageLocation, PageRanges, ParquetParsers, ParquetQueryFilter, ParquetReadOptions, QueryPlan, RowGroup, SchemaElement, SchemaTree} from '../src/types.js'
@@ -31,9 +31,10 @@ export function parquetPlan(options) {
   const fetches = []
   /** @type {ByteRange[]} */
   const indexes = []
+  const schemaTree = parquetSchema(metadata)
   const scanPlan = parquetPlanGroups(options)
   for (const group of scanPlan.groups) {
-    const groupPlan = parquetPlanGroup({ ...group, columns, useOffsetIndex })
+    const groupPlan = parquetPlanGroup({ ...group, schemaTree, columns, useOffsetIndex })
     groups.push(...groupPlan.groups)
     fetches.push(...groupPlan.fetches)
     indexes.push(...groupPlan.indexes)
@@ -111,6 +112,7 @@ export function parquetPlanGroups({ metadata, rowStart = 0, rowEnd = Infinity, c
  *
  * @param {object} options
  * @param {RowGroup} options.rowGroup
+ * @param {SchemaTree} options.schemaTree
  * @param {number} options.groupStart
  * @param {number} options.groupRows
  * @param {PageRanges} options.ranges
@@ -120,7 +122,7 @@ export function parquetPlanGroups({ metadata, rowStart = 0, rowEnd = Infinity, c
  * @param {Record<string, PageLocation[]>} [options.pageLocations]
  * @returns {{groups: GroupPlan[], fetches: ByteRange[], indexes: ByteRange[]}}
  */
-export function parquetPlanGroup({ rowGroup, groupStart, groupRows, ranges, columns, useOffsetIndex = false, pageRanges, pageLocations }) {
+export function parquetPlanGroup({ rowGroup, schemaTree, groupStart, groupRows, ranges, columns, useOffsetIndex = false, pageRanges, pageLocations }) {
   /** @type {ChunkPlan[]} */
   const chunks = []
   /** @type {ByteRange[]} */
@@ -133,22 +135,25 @@ export function parquetPlanGroup({ rowGroup, groupStart, groupRows, ranges, colu
     if (chunk.file_path) throw new Error('parquet file_path not supported')
     if (!meta) throw new Error('parquet column metadata is undefined')
     if (columns && !columns.includes(meta.path_in_schema[0])) continue
+    // resolve schema paths while planning, so a bad path throws before any reads start
+    const schemaPath = getTreePath(schemaTree, meta.path_in_schema)
     const columnOffset = meta.dictionary_page_offset || meta.data_page_offset
     const startByte = Number(columnOffset)
     const endByte = Number(columnOffset + meta.total_compressed_size)
     const chunkPageLocations = pageLocations?.[meta.path_in_schema.join('.')]
 
     if (chunkPageLocations && narrowed) {
-      chunks.push({ columnMetadata: meta, pageLocations: chunkPageLocations, range: { startByte, endByte } })
+      chunks.push({ columnMetadata: meta, schemaPath, pageLocations: chunkPageLocations, range: { startByte, endByte } })
     } else if ((useOffsetIndex || pageRanges) && chunk.offset_index_offset && chunk.offset_index_length && narrowed) {
       const startByte = Number(chunk.offset_index_offset)
       chunks.push({
         columnMetadata: meta,
+        schemaPath,
         offsetIndex: { startByte, endByte: startByte + chunk.offset_index_length },
         range: { startByte: Number(columnOffset), endByte },
       })
     } else {
-      chunks.push({ columnMetadata: meta, range: { startByte, endByte } })
+      chunks.push({ columnMetadata: meta, schemaPath, range: { startByte, endByte } })
     }
   }
 

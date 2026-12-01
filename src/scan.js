@@ -159,7 +159,7 @@ async function prepareParquetOptions(options) {
  */
 export function readParquetPlan(options, plan) {
   const readOptions = { ...options, file: prefetchAsyncBuffer(options.file, plan) }
-  return plan.groups.map(group => readRowGroup(readOptions, plan, group))
+  return plan.groups.map(group => readRowGroup(readOptions, group))
 }
 
 /**
@@ -184,7 +184,7 @@ async function readColumnRange({ options, schemaTree, group, column, rowStart, r
     usePageIndex: false,
     pageRangesByGroup: undefined,
   }
-  const columnPlan = planCandidateColumn({ options, group, column, rowStart, rowEnd })
+  const columnPlan = planCandidateColumn({ options, schemaTree, group, column, rowStart, rowEnd })
   const [asyncGroup] = readParquetPlan(columnOptions, columnPlan)
   if (!asyncGroup) throw new Error('parquet scan range not planned')
   const assembled = assembleAsync(asyncGroup, schemaTree, options.parsers)
@@ -203,16 +203,18 @@ async function readColumnRange({ options, schemaTree, group, column, rowStart, r
  *
  * @param {object} input
  * @param {PreparedParquetReadOptions} input.options
+ * @param {import('../src/types.js').SchemaTree} input.schemaTree
  * @param {ReturnType<typeof parquetPlanGroups>['groups'][number]} input.group
  * @param {string} input.column
  * @param {number} input.rowStart
  * @param {number} input.rowEnd
  * @returns {QueryPlan}
  */
-function planCandidateColumn({ options, group, column, rowStart, rowEnd }) {
+function planCandidateColumn({ options, schemaTree, group, column, rowStart, rowEnd }) {
   if (!options.metadata) throw new Error('parquet requires metadata')
   const localPlan = parquetPlanGroup({
     rowGroup: group.rowGroup,
+    schemaTree,
     groupStart: group.groupStart,
     groupRows: group.groupRows,
     ranges: [[rowStart - group.groupStart, rowEnd - group.groupStart]],

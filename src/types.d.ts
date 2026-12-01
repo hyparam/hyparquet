@@ -515,17 +515,20 @@ type ChunkPlan = ChunkFull | ChunkOffsetIndexed | ChunkPaged
 // full column chunk
 interface ChunkFull {
   columnMetadata: ColumnMetaData
+  schemaPath: SchemaTree[]
   range: ByteRange
 }
 // column chunk with offset index pending
 interface ChunkOffsetIndexed {
   columnMetadata: ColumnMetaData
+  schemaPath: SchemaTree[]
   offsetIndex: ByteRange
   range: ByteRange
 }
 // column chunk with page locations already parsed from the offset index
 interface ChunkPaged {
   columnMetadata: ColumnMetaData
+  schemaPath: SchemaTree[]
   pageLocations: PageLocation[]
   range: ByteRange
 }
