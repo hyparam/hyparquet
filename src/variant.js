@@ -5,7 +5,12 @@ import { DEFAULT_PARSERS } from './convert.js'
  */
 
 const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
-/** @type {WeakMap<object, Map<string, VariantMetadata>>} */
+/**
+ * Parsed metadata by the bytes it was parsed from. Metadata is normally
+ * dictionary-encoded, so rows with the same keys share one array.
+ *
+ * @type {WeakMap<Uint8Array, VariantMetadata>}
+ */
 const metadataCache = new WeakMap()
 
 /**
@@ -101,13 +106,7 @@ function makeReader(bytes) {
  * @returns {VariantMetadata}
  */
 function parseVariantMetadata(bytes) {
-  let bufferCache = metadataCache.get(bytes.buffer)
-  if (!bufferCache) {
-    bufferCache = new Map()
-    metadataCache.set(bytes.buffer, bufferCache)
-  }
-  const key = `${bytes.byteOffset}:${bytes.byteLength}`
-  const cached = bufferCache.get(key)
+  const cached = metadataCache.get(bytes)
   if (cached) return cached
 
   const reader = makeReader(bytes)
@@ -134,7 +133,7 @@ function parseVariantMetadata(bytes) {
   }
 
   const metadata = { dictionary, sorted }
-  bufferCache.set(key, metadata)
+  metadataCache.set(bytes, metadata)
   return metadata
 }
 
