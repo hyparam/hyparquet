@@ -52,6 +52,7 @@ export function readRowGroup(options, { metadata }, groupPlan, preserveDictionar
       schemaPath,
       ...options,
       ...chunk.columnMetadata,
+      preserveDictionary: preserveDictionary && isFlatColumn(schemaPath),
       // merge after options, so a partial parsers object keeps the defaults
       parsers: { ...DEFAULT_PARSERS, ...options.parsers },
     }
@@ -62,7 +63,7 @@ export function readRowGroup(options, { metadata }, groupPlan, preserveDictionar
       asyncColumns.push({
         pathInSchema,
         data: prefetchedPages.then(({ file, selections }) =>
-          readSelectedPages({ ...options, file }, groupPlan, selections[chunkIndex], columnDecoder, preserveDictionary)
+          readSelectedPages({ ...options, file }, groupPlan, selections[chunkIndex], columnDecoder)
         ),
       })
     } else {
@@ -72,7 +73,7 @@ export function readRowGroup(options, { metadata }, groupPlan, preserveDictionar
         data: Promise.resolve(options.file.slice(startByte, endByte))
           .then(buffer => {
             const reader = { view: new DataView(buffer), offset: 0 }
-            return readColumn(reader, groupPlan, columnDecoder, options.onPage, preserveDictionary)
+            return readColumn(reader, groupPlan, columnDecoder, options.onPage)
           }),
       })
     }
@@ -134,10 +135,9 @@ function selectedPageRanges(groupPlan, chunk, pages) {
  * @param {GroupPlan} groupPlan
  * @param {{skipped: number, fetches: ByteRange[]}} selection from selectedPageRanges
  * @param {ColumnDecoder} columnDecoder
- * @param {boolean} [preserveDictionary]
  * @returns {Promise<AsyncPages>}
  */
-async function readSelectedPages(options, groupPlan, { skipped, fetches }, columnDecoder, preserveDictionary) {
+async function readSelectedPages(options, groupPlan, { skipped, fetches }, columnDecoder) {
   /** @type {DataView} */
   let view
   if (fetches.length > 1) {
@@ -165,7 +165,7 @@ async function readSelectedPages(options, groupPlan, { skipped, fetches }, colum
     selectStart: groupPlan.selectStart - skipped,
     selectEnd: groupPlan.selectEnd - skipped,
   } : groupPlan
-  const column = readColumn(reader, adjustedGroupPlan, columnDecoder, options.onPage, preserveDictionary)
+  const column = readColumn(reader, adjustedGroupPlan, columnDecoder, options.onPage)
   return { ...column, skipped: skipped + column.skipped }
 }
 

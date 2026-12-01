@@ -131,6 +131,7 @@ describe('readPage', () => {
       parsers: DEFAULT_PARSERS,
       codec: 'GZIP',
       compressors: { GZIP: () => page },
+      preserveDictionary: true,
     }
     /** @type {PageHeader} */
     const header = {
@@ -140,7 +141,7 @@ describe('readPage', () => {
       dictionary_page_header: { encoding: 'PLAIN', num_values: 2 },
     }
     const reader = { view: new DataView(new ArrayBuffer(1)), offset: 0 }
-    const { data } = readPage(reader, header, decoder, undefined, 0, true)
+    const { data } = readPage(reader, header, decoder, undefined, 0)
     expect(data).toEqual(Int32Array.of(7, 9))
     expect(data).toHaveProperty('buffer.byteLength', 8)
   })
@@ -159,6 +160,7 @@ describe('readPage', () => {
       schemaPath: getSchemaPath(schema, ['value']),
       parsers: DEFAULT_PARSERS,
       codec: 'UNCOMPRESSED',
+      preserveDictionary: true,
     }
     /** @type {PageHeader} */
     const header = {
@@ -177,7 +179,7 @@ describe('readPage', () => {
     // Nine-bit indices, followed by an RLE run of two copies of index 256.
     const reader = { view: new DataView(Uint8Array.of(9, 4, 0, 1).buffer), offset: 0 }
     const dictionary = new Int32Array(257)
-    const { dictionaryPage } = readPage(reader, header, decoder, dictionary, 0, true)
+    const { dictionaryPage } = readPage(reader, header, decoder, dictionary, 0)
     expect(dictionaryPage?.indices).toEqual(Uint16Array.of(256, 256))
   })
 

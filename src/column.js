@@ -20,17 +20,16 @@ import { deserializeTCompactProtocol } from './thrift.js'
  * @param {RowGroupSelect} rowGroupSelect row group selection
  * @param {ColumnDecoder} columnDecoder column decoder params
  * @param {(chunk: SubColumnData) => void} [onPage] callback for each page
- * @param {boolean} [preserveDictionary]
  * @returns {AsyncPages}
  */
-export function readColumn(reader, { groupStart, selectStart, selectEnd }, columnDecoder, onPage, preserveDictionary) {
-  const { pathInSchema, schemaPath } = columnDecoder
+export function readColumn(reader, { groupStart, selectStart, selectEnd }, columnDecoder, onPage) {
+  const { pathInSchema, schemaPath, preserveDictionary } = columnDecoder
   const isFlat = isFlatColumn(schemaPath)
-  const keepDictionary = isFlat && preserveDictionary
   /** @type {DecodedArray[]} */
   const chunks = []
   /** @type {(DecodedArray | DictionaryPage)[] | undefined} */
-  let dictionaryChunks
+  const dictionaryChunks = preserveDictionary ? [] : undefined
+  const flatChunks = dictionaryChunks ?? chunks
   /** @type {Levels[]} */
   const definitionLevels = []
   /** @type {Levels[]} */
@@ -72,24 +71,23 @@ export function readColumn(reader, { groupStart, selectStart, selectEnd }, colum
     // read page header
     const header = parquetHeader(reader)
     if (header.type === 'DICTIONARY_PAGE') {
-      const { data } = readPage(reader, header, columnDecoder, dictionary, 0, keepDictionary)
+      const { data } = readPage(reader, header, columnDecoder, dictionary, 0)
       if (data) dictionary = convert(data, columnDecoder)
       continue
     }
-    const page = readPage(reader, header, columnDecoder, dictionary, selectStart - rowCount, keepDictionary)
+    const page = readPage(reader, header, columnDecoder, dictionary, selectStart - rowCount)
     if (page.skipped) {
       // skipped page - just advance row count, don't add to chunks
-      if (!chunks.length && !dictionaryChunks) {
+      if (!flatChunks.length) {
         skipped += page.skipped
         emitted = skipped
       }
       rowCount += page.skipped
-    } else if (page.dictionaryPage) {
-      dictionaryChunks ??= chunks.splice(0)
+    } else if (dictionaryChunks && page.dictionaryPage) {
       dictionaryChunks.push(page.dictionaryPage)
       rowCount += page.dictionaryPage.indices.length
     } else if (isFlat && page.data?.length) {
-      (dictionaryChunks ?? chunks).push(page.data)
+      flatChunks.push(page.data)
       rowCount += page.data.length
       onPage?.({
         pathInSchema,
@@ -170,11 +168,11 @@ function concatLevels(pages) {
  * @param {ColumnDecoder} columnDecoder
  * @param {DecodedArray | undefined} dictionary
  * @param {number} pageStart skip this many rows in the page
- * @param {boolean} [preserveDictionary]
  * @returns {PageResult}
  */
-export function readPage(reader, header, columnDecoder, dictionary, pageStart, preserveDictionary) {
-  const { type, element, schemaPath, codec, compressors } = columnDecoder
+export function readPage(reader, header, columnDecoder, dictionary, pageStart) {
+  const { type, element, schemaPath, codec, compressors, preserveDictionary } = columnDecoder
+  const decodeIndices = preserveDictionary && !!dictionary
   // read compressed_page_size bytes
   const compressedBytes = new Uint8Array(
     reader.view.buffer, reader.view.byteOffset + reader.offset, header.compressed_page_size
@@ -192,10 +190,10 @@ export function readPage(reader, header, columnDecoder, dictionary, pageStart, p
     }
 
     const page = decompressPage(compressedBytes, Number(header.uncompressed_page_size), codec, compressors)
-    const { definitionLevels, repetitionLevels, dataPage } = readDataPage(page, daph, columnDecoder, preserveDictionary && !!dictionary)
+    const { definitionLevels, repetitionLevels, dataPage } = readDataPage(page, daph, columnDecoder, decodeIndices)
     // assert(!daph.statistics?.null_count || daph.statistics.null_count === BigInt(daph.num_values - dataPage.length))
 
-    return dataPageResult(dataPage, definitionLevels, repetitionLevels, daph.encoding, columnDecoder, dictionary, preserveDictionary)
+    return dataPageResult(dataPage, definitionLevels, repetitionLevels, daph.encoding, columnDecoder, dictionary)
   } else if (header.type === 'DATA_PAGE_V2') {
     const daph2 = header.data_page_header_v2
     if (!daph2) throw new Error('parquet data page header v2 is undefined')
@@ -206,9 +204,9 @@ export function readPage(reader, header, columnDecoder, dictionary, pageStart, p
     }
 
     const { definitionLevels, repetitionLevels, dataPage } =
-      readDataPageV2(compressedBytes, header, columnDecoder, preserveDictionary && !!dictionary)
+      readDataPageV2(compressedBytes, header, columnDecoder, decodeIndices)
 
-    return dataPageResult(dataPage, definitionLevels, repetitionLevels, daph2.encoding, columnDecoder, dictionary, preserveDictionary)
+    return dataPageResult(dataPage, definitionLevels, repetitionLevels, daph2.encoding, columnDecoder, dictionary)
   } else if (header.type === 'DICTIONARY_PAGE') {
     const diph = header.dictionary_page_header
     if (!diph) throw new Error('parquet dictionary page header is undefined')
@@ -235,11 +233,10 @@ export function readPage(reader, header, columnDecoder, dictionary, pageStart, p
  * @param {Encoding} encoding
  * @param {ColumnDecoder} decoder
  * @param {DecodedArray | undefined} dictionary
- * @param {boolean} [preserveDictionary]
  * @returns {PageResult}
  */
-function dataPageResult(data, definitionLevels, repetitionLevels, encoding, decoder, dictionary, preserveDictionary) {
-  if (preserveDictionary && dictionary && encoding.endsWith('_DICTIONARY')) {
+function dataPageResult(data, definitionLevels, repetitionLevels, encoding, decoder, dictionary) {
+  if (decoder.preserveDictionary && dictionary && encoding.endsWith('_DICTIONARY')) {
     const length = definitionLevels.length || data.length
     if (!length) return { skipped: 0 }
     // Both data-page readers return typed dictionary indices in this mode.

@@ -572,6 +572,7 @@ export interface ColumnDecoder {
   parsers: ParquetParsers
   compressors?: Compressors
   utf8?: boolean
+  preserveDictionary?: boolean // available only for flat columns in dictionary mode
 }
 
 export interface RowGroupSelect {
@@ -595,7 +596,7 @@ export interface AsyncColumn {
 export interface AsyncPages {
   skipped: number // rows skipped from groupStart to first row of this column data
   data: DecodedArray[] // rows of a flat or assembled column, else non-null values
-  dictionaryChunks?: (DecodedArray | DictionaryPage)[] // replaces data for flat columns with preserved dictionaries
+  dictionaryChunks?: (DecodedArray | DictionaryPage)[] // replaces data for flat columns in dictionary mode
   // nested columns keep their levels until assembled with their sibling leaves
   numRows?: number
   definitionLevels?: Levels // empty if the column is required
