@@ -219,7 +219,7 @@ export function readPage(reader, header, columnDecoder, dictionary, pageStart, p
 
     // Exposed dictionaries can outlive the column read. Give any views returned
     // by readPlain or a parser only the dictionary page's storage to retain.
-    const bytes = preserveDictionary && page.byteLength !== page.buffer.byteLength ? page.slice() : page
+    const bytes = preserveDictionary && page.byteLength !== page.buffer.byteLength ? new Uint8Array(page) : page
     const pageReader = { view: new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), offset: 0 }
     const dictArray = readPlain(pageReader, type, diph.num_values, element.type_length)
     return { skipped: 0, data: dictArray }

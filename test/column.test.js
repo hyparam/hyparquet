@@ -113,6 +113,38 @@ describe('readColumn', () => {
 })
 
 describe('readPage', () => {
+  it('isolates an exposed dictionary from a custom decompressor Buffer', () => {
+    /** @type {SchemaElement[]} */
+    const schema = [
+      { name: 'root', num_children: 1 },
+      { name: 'value', type: 'INT32', repetition_type: 'REQUIRED' },
+    ]
+    const page = Buffer.alloc(24).subarray(8, 16)
+    page.writeInt32LE(7, 0)
+    page.writeInt32LE(9, 4)
+    /** @type {ColumnDecoder} */
+    const decoder = {
+      pathInSchema: ['value'],
+      type: 'INT32',
+      element: schema[1],
+      schemaPath: getSchemaPath(schema, ['value']),
+      parsers: DEFAULT_PARSERS,
+      codec: 'GZIP',
+      compressors: { GZIP: () => page },
+    }
+    /** @type {PageHeader} */
+    const header = {
+      type: 'DICTIONARY_PAGE',
+      compressed_page_size: 1,
+      uncompressed_page_size: 8,
+      dictionary_page_header: { encoding: 'PLAIN', num_values: 2 },
+    }
+    const reader = { view: new DataView(new ArrayBuffer(1)), offset: 0 }
+    const { data } = readPage(reader, header, decoder, undefined, 0, true)
+    expect(data).toEqual(Int32Array.of(7, 9))
+    expect(data).toHaveProperty('buffer.byteLength', 8)
+  })
+
   it('keeps dictionary indices greater than 255', () => {
     /** @type {SchemaElement[]} */
     const schema = [
