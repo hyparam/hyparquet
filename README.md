@@ -191,39 +191,10 @@ await parquetRead({
 })
 ```
 
-#### Preserve dictionary encoding
-
-Pass `chunkFormat: 'dictionary'` to `parquetRead` with `onChunk` to keep the
-dictionary and indices of dictionary-encoded pages in top-level scalar columns.
-Plain pages and assembled nested columns still arrive as `ColumnData`, so a
-column can deliver both shapes in the same read.
-
-```javascript
-await parquetRead({
-  file,
-  chunkFormat: 'dictionary',
-  onChunk(chunk) {
-    if ('dictionary' in chunk) {
-      console.log(chunk.columnName, chunk.dictionary, chunk.indices, chunk.validity)
-    } else {
-      console.log(chunk.columnName, chunk.columnData)
-    }
-  },
-})
-```
-
-Each chunk covers the absolute file range `[rowStart, rowEnd)` and may include
-rows past the requested boundaries. Dictionary chunks have one typed index per
-row. When `validity` is present, bit `i & 7` of byte `i >>> 3` indicates whether
-index `i` is valid. An absent bitmap means every row is valid. Ignore indices
-at null rows.
-
-Pages in the same Parquet column chunk share their decoded dictionary, and each
-row group can assign different indices. Treat the dictionary, indices, and
-validity bitmap as read-only. This mode is for chunk-only reads without row
-filters and cannot be combined with `onPage` or `onComplete`.
-`onChunk` may return a promise in this mode. `parquetRead` waits for it and
-rejects if the callback throws or its promise rejects.
+For unfiltered, chunk-only reads, set `chunkFormat: 'dictionary'` to preserve
+dictionary-encoded scalar pages. In `onChunk`, check `'dictionary' in chunk` to
+access the decoded `dictionary`, typed `indices`, and optional `validity` bitmap.
+Plain pages and assembled nested columns still arrive as `ColumnData`.
 
 ### Returned row format
 

@@ -61,8 +61,10 @@ interface ObjectRowFormat {
 }
 export type ParquetReadOptions = BaseParquetReadOptions & (ArrayRowFormat | ObjectRowFormat)
 
+/** Options for unfiltered, chunk-only reads that preserve native dictionaries. */
 export interface DictionaryParquetReadOptions extends Omit<BaseParquetReadOptions, 'onChunk' | 'onPage' | 'filter' | 'filterStrict' | 'includeRowIndex'> {
   chunkFormat: 'dictionary'
+  /** Receives each span as it is ready. `parquetRead` awaits returned promises and propagates callback failures. */
   onChunk: (chunk: ColumnData | DictionaryColumnData) => Awaitable<void>
   onComplete?: never
   onPage?: never
@@ -130,17 +132,22 @@ export interface ColumnData {
   rowEnd: number // exclusive
 }
 
+/** A dictionary span with zero-based file row bounds that may extend past the requested range. */
 export interface DictionaryColumnData extends DictionaryPage {
   columnName: string
-  rowStart: number
+  rowStart: number // inclusive
   rowEnd: number // exclusive
 }
 
 type DictionaryIndices = Uint8Array | Uint16Array | Uint32Array
 
+/** Treat these arrays as read-only. */
 export interface DictionaryPage {
+  /** Decoded values shared by spans in the same Parquet column chunk. Indices are local to this dictionary. */
   dictionary: DecodedArray
+  /** One dictionary index per row. Ignore indices at null rows. */
   indices: DictionaryIndices
+  /** Least-significant bit first, with set bits marking valid rows. Omitted when every row is valid. */
   validity?: Uint8Array
 }
 /**
