@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.34.0]
+ - Single-pass dremel assembly of nested columns (#207, #209)
+ - Null structs are null values in onPage data (#209)
+ - Throw on a missing column schema path before starting any reads (#212)
+ - Faster variant metadata cache lookups (#210)
+
 ## [1.33.2]
  - Fix signed-zero false negatives in Bloom filter pruning (#206)
 
