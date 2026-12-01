@@ -6,7 +6,7 @@ import { alpDecode } from './alp.js'
 import { deltaBinaryUnpack, deltaByteArray, deltaLengthByteArray } from './delta.js'
 import { byteStreamSplit, readRleBitPackedHybrid } from './encoding.js'
 import { readPlain } from './plain.js'
-import { getMaxDefinitionLevel, getMaxRepetitionLevel } from './schema.js'
+import { getMaxDefinitionLevel, getMaxRepetitionLevel, isFlatColumn } from './schema.js'
 import { snappyUncompress } from './snappy.js'
 
 /**
@@ -172,8 +172,8 @@ export function readDataPageV2(compressedBytes, ph, columnDecoder) {
   /** @type {DecodedArray} */
   let dataPage
   // count defined values, num_nulls may not include null or empty ancestors
-  let nValues = daph2.num_values
-  if (definitionLevels.length) {
+  let nValues = daph2.num_values - daph2.num_nulls
+  if (definitionLevels.length && !isFlatColumn(schemaPath)) {
     const maxDefinitionLevel = getMaxDefinitionLevel(schemaPath)
     nValues = 0
     for (let i = 0; i < definitionLevels.length; i++) {
