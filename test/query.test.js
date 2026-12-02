@@ -114,6 +114,18 @@ describe('parquetQuery', () => {
     expect(rows).toEqual([ { a: 'abc', b: 5, c: 2, d: true, e: [ 1, 2 ] } ])
   })
 
+  it('paginates filtered results from a large row group', async () => {
+    const file = await asyncBufferFromFile('test/files/datapage_v2.snappy.parquet')
+    const metadata = await parquetMetadataAsync(file)
+    // An empty projection lets us exercise row assembly without decoding columns.
+    metadata.num_rows = 200000n
+    metadata.row_groups[0].num_rows = metadata.num_rows
+    const rows = await parquetQuery({
+      file, metadata, columns: [], filter: {}, rowStart: 1, rowEnd: 3, includeRowIndex: true,
+    })
+    expect(rows.map(row => row[rowIndex])).toEqual([1, 2])
+  })
+
   it('reads data with filter and orderBy', async () => {
     const file = await asyncBufferFromFile('test/files/datapage_v2.snappy.parquet')
     const rows = await parquetQuery({ file, filter: { c: { $eq: 2 } }, orderBy: 'b' })
