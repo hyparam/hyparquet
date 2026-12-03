@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.34.1]
+ - Fix stack overflow when filtering large row groups in parquetQuery (#213)
+
 ## [1.34.0]
  - Single-pass dremel assembly of nested columns (#207, #209)
  - Null structs are null values in onPage data (#209)
