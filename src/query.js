@@ -4,6 +4,7 @@
 
 import { parquetMetadataAsync, parquetSchema } from './metadata.js'
 import { parquetReadColumn, parquetReadObjects, rowIndex } from './read.js'
+import { concat } from './utils.js'
 
 /**
  * Wraps parquetRead with orderBy support.
@@ -43,7 +44,7 @@ export async function parquetQuery(options) {
       const groupData = await parquetReadObjects({
         ...options, rowStart: groupStart, rowEnd: groupEnd,
       })
-      filteredRows.push(...groupData)
+      concat(filteredRows, groupData)
       if (filteredRows.length >= rowEnd) break
       groupStart = groupEnd
     }
