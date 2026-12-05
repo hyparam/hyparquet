@@ -186,6 +186,7 @@ export async function asyncBufferFromUrl({ url, byteLength, requestInit, fetch: 
   return {
     byteLength,
     async slice(start, end) {
+      if (start === (end ?? byteLength)) return new ArrayBuffer(0)
       if (buffer) {
         return buffer.then(buffer => buffer.slice(start, end))
       }
