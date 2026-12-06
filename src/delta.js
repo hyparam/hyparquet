@@ -149,6 +149,9 @@ export function deltaLengthByteArray(reader, count, output) {
   }
 }
 
+// Below this length a byte loop beats TypedArray.set and subarray.
+const SHORT_COPY = 32
+
 /**
  * @param {DataReader} reader
  * @param {number} count
@@ -160,16 +163,41 @@ export function deltaByteArray(reader, count, output) {
   const suffixData = new Int32Array(count)
   deltaBinaryUnpack(reader, count, suffixData)
 
+  // Values that reuse a prefix are written back to back into one buffer and
+  // returned as views of it: a page holds thousands of values, and a backing
+  // buffer per value costs far more than the bytes copied into it.
+  let sharedLength = 0
   for (let i = 0; i < count; i++) {
-    const suffix = new Uint8Array(reader.view.buffer, reader.view.byteOffset + reader.offset, suffixData[i])
-    if (prefixData[i]) {
-      // copy from previous value
-      output[i] = new Uint8Array(prefixData[i] + suffixData[i])
-      output[i].set(output[i - 1].subarray(0, prefixData[i]))
-      output[i].set(suffix, prefixData[i])
-    } else {
-      output[i] = suffix
-    }
-    reader.offset += suffixData[i]
+    const prefix = prefixData[i]
+    if (prefix) sharedLength += prefix + suffixData[i]
   }
+  const shared = new Uint8Array(sharedLength)
+  const page = new Uint8Array(reader.view.buffer, reader.view.byteOffset, reader.view.byteLength)
+  let write = 0
+  let { offset } = reader
+  for (let i = 0; i < count; i++) {
+    const prefix = prefixData[i]
+    const suffix = suffixData[i]
+    if (prefix) {
+      // copy from previous value
+      const previous = output[i - 1]
+      const value = shared.subarray(write, write + prefix + suffix)
+      if (prefix < SHORT_COPY) {
+        for (let j = 0; j < prefix; j++) value[j] = previous[j]
+      } else {
+        value.set(previous.subarray(0, prefix))
+      }
+      if (suffix < SHORT_COPY) {
+        for (let j = 0; j < suffix; j++) value[prefix + j] = page[offset + j]
+      } else {
+        value.set(page.subarray(offset, offset + suffix), prefix)
+      }
+      output[i] = value
+      write += prefix + suffix
+    } else {
+      output[i] = page.subarray(offset, offset + suffix)
+    }
+    offset += suffix
+  }
+  reader.offset = offset
 }

@@ -1,5 +1,8 @@
 # Changelog
 
+## [Unreleased]
+ - Faster DELTA_BYTE_ARRAY decoding: prefixed values share one buffer per page
+
 ## [1.34.1]
  - Fix stack overflow when filtering large row groups in parquetQuery (#213)
 
