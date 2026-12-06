@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.34.2]
  - Faster DELTA_BYTE_ARRAY decoding: prefixed values share one buffer per page
 
 ## [1.34.1]
