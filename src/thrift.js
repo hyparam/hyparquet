@@ -118,25 +118,6 @@ export function readVarInt(reader) {
 }
 
 /**
- * Read a varint as a bigint.
- *
- * @param {DataReader} reader
- * @returns {bigint}
- */
-function readVarBigInt(reader) {
-  let result = 0n
-  let shift = 0n
-  while (true) {
-    const byte = reader.view.getUint8(reader.offset++)
-    result |= BigInt(byte & 0x7f) << shift
-    if (!(byte & 0x80)) {
-      return result
-    }
-    shift += 7n
-  }
-}
-
-/**
  * Read a zigzag number.
  * Zigzag folds positive and negative numbers into the positive number space.
  *
@@ -155,6 +136,24 @@ export function readZigZag(reader) {
  * @returns {bigint}
  */
 export function readZigZagBigInt(reader) {
-  const zigzag = readVarBigInt(reader)
+  const { view } = reader
+  // Fast path: a varint of up to 4 bytes (28 bits) fits in int32 arithmetic
+  let result = 0
+  let shift = 0
+  while (shift < 28) {
+    const byte = view.getUint8(reader.offset++)
+    result |= (byte & 0x7f) << shift
+    if (!(byte & 0x80)) return BigInt(result >>> 1 ^ -(result & 1))
+    shift += 7
+  }
+  // Slow path: continue the varint in bigint arithmetic
+  let zigzag = BigInt(result)
+  let bigShift = 28n
+  while (true) {
+    const byte = view.getUint8(reader.offset++)
+    zigzag |= BigInt(byte & 0x7f) << bigShift
+    if (!(byte & 0x80)) break
+    bigShift += 7n
+  }
   return zigzag >> 1n ^ -(zigzag & 1n)
 }
