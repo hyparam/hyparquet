@@ -15,6 +15,11 @@ const BINARY = 8
 const LIST = 9
 const STRUCT = 12
 
+// Precomputed keys for the field ids parquet uses, to avoid building a string per field
+/** @type {`field_${number}`[]} */
+const FIELD_NAMES = []
+for (let i = 0; i < 32; i++) FIELD_NAMES.push(`field_${i}`)
+
 /**
  * Parse TCompactProtocol
  *
@@ -34,7 +39,7 @@ export function deserializeTCompactProtocol(reader) {
     if (type === STOP) break
     const delta = byte >> 4
     fid = delta ? fid + delta : readZigZag(reader)
-    value[`field_${fid}`] = readElement(reader, type)
+    value[FIELD_NAMES[fid] ?? `field_${fid}`] = readElement(reader, type)
   }
 
   return value
