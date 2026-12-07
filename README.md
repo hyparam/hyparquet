@@ -107,6 +107,7 @@ If you want to read a parquet file remotely over http, use `asyncBufferFromUrl` 
 
  - Pass `requestInit` option to provide additional fetch headers for authentication (optional)
  - Pass `byteLength` if you know the file size to save a round trip HEAD request (optional)
+ - Pass `suffixRange: true` to get the file size and the parquet footer in one request instead of a HEAD and a GET (optional). Cross-origin requests with a suffix range need a CORS preflight, so this helps most for same-origin urls and node.js.
 
 ```typescript
 const url = 'https://s3.hyperparam.app/wiki_en.parquet'
