@@ -4,7 +4,7 @@ export { parquetRead, parquetReadObjects, rowIndex } from './read.js'
 export { parquetScan } from './scan.js'
 export { parquetQuery } from './query.js'
 export { snappyUncompress } from './snappy.js'
-export { asyncBufferFromUrl, byteLengthFromUrl, cachedAsyncBuffer, flatten, toJson } from './utils.js'
+export { asyncBufferFromBlob, asyncBufferFromUrl, byteLengthFromUrl, cachedAsyncBuffer, flatten, toJson } from './utils.js'
 
 /**
  * Explicitly export types for use in downstream typescript projects through

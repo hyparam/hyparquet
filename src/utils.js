@@ -212,6 +212,21 @@ export async function asyncBufferFromUrl({ url, byteLength, requestInit, fetch: 
 }
 
 /**
+ * Construct an AsyncBuffer for a Blob, such as a File from a file input.
+ *
+ * @param {Blob} blob
+ * @returns {AsyncBuffer}
+ */
+export function asyncBufferFromBlob(blob) {
+  return {
+    byteLength: blob.size,
+    slice(start, end) {
+      return blob.slice(start, end).arrayBuffer()
+    },
+  }
+}
+
+/**
  * Returns a cached layer on top of an AsyncBuffer. For caching slices of a file
  * that are read multiple times, possibly over a network.
  *
