@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.35.0]
+ - Add asyncBufferFromBlob (#219)
+ - Floor pre-1970 timestamps to the containing millisecond (#220)
+ - Fix UINT32 delta decoding when the first value is above INT32_MAX (#221)
+
 ## [1.34.3]
  - Faster thrift metadata parsing
 
