@@ -10,6 +10,19 @@ const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
 const jsonDecoder = new TextDecoder()
 
 /**
+ * Divide rounding toward negative infinity, so timestamps before 1970
+ * land on the millisecond that contains them rather than the next one.
+ *
+ * @param {bigint} num
+ * @param {bigint} den positive divisor
+ * @returns {bigint}
+ */
+function floorDiv(num, den) {
+  const q = num / den
+  return num % den < 0n ? q - 1n : q
+}
+
+/**
  * Default type parsers when no custom ones are given
  * @type ParquetParsers
  */
@@ -18,10 +31,10 @@ export const DEFAULT_PARSERS = {
     return new Date(Number(millis))
   },
   timestampFromMicroseconds(micros) {
-    return new Date(Number(micros / 1000n))
+    return new Date(Number(floorDiv(micros, 1000n)))
   },
   timestampFromNanoseconds(nanos) {
-    return new Date(Number(nanos / 1000000n))
+    return new Date(Number(floorDiv(nanos, 1000000n)))
   },
   dateFromDays(days) {
     return new Date(days * 86400000)
