@@ -1,5 +1,7 @@
+import fs from 'fs'
 import { describe, expect, it, vi } from 'vitest'
-import { cachedAsyncBuffer } from '../src/utils.js'
+import { parquetReadObjects } from '../src/index.js'
+import { asyncBufferFromBlob, cachedAsyncBuffer } from '../src/utils.js'
 
 describe('cachedAsyncBuffer', () => {
   it('caches slices of a file to avoid multiple reads', async () => {
@@ -80,5 +82,33 @@ describe('cachedAsyncBuffer', () => {
     expect(slice).toHaveBeenCalledTimes(1)
     expect(slice5).toEqual(slice3)
     expect(slice5).not.toBe(slice3)
+  })
+})
+
+describe('asyncBufferFromBlob', () => {
+  const bytes = fs.readFileSync('test/files/alpha.parquet')
+
+  it('uses the blob size as byteLength', () => {
+    const file = asyncBufferFromBlob(new Blob([bytes]))
+    expect(file.byteLength).toBe(bytes.length)
+  })
+
+  it('uses end-exclusive slice ranges', async () => {
+    const file = asyncBufferFromBlob(new Blob([bytes]))
+    expect(new Uint8Array(await file.slice(0, 4))).toEqual(new Uint8Array([80, 65, 82, 49]))
+    expect(new Uint8Array(await file.slice(file.byteLength - 4))).toEqual(new Uint8Array([80, 65, 82, 49]))
+  })
+
+  it('returns an empty ArrayBuffer for zero-length slices', async () => {
+    const file = asyncBufferFromBlob(new Blob([bytes]))
+    await expect(file.slice(0, 0)).resolves.toEqual(new ArrayBuffer(0))
+    await expect(file.slice(file.byteLength, file.byteLength)).resolves.toEqual(new ArrayBuffer(0))
+  })
+
+  it('reads a parquet file from a Blob or File', async () => {
+    const fromBlob = await parquetReadObjects({ file: asyncBufferFromBlob(new Blob([bytes])) })
+    const fromFile = await parquetReadObjects({ file: asyncBufferFromBlob(new File([bytes], 'alpha.parquet')) })
+    expect(fromBlob.length).toBe(676)
+    expect(fromFile).toEqual(fromBlob)
   })
 })

@@ -127,6 +127,18 @@ const file: AsyncBuffer = await asyncBufferFromFile('example.parquet')
 const data = await parquetReadObjects({ file })
 ```
 
+#### asyncBufferFromBlob
+
+If you have a `Blob`, such as a `File` from a file input, use `asyncBufferFromBlob` to read it without loading the whole file into memory:
+
+```typescript
+import { asyncBufferFromBlob, parquetReadObjects } from 'hyparquet'
+
+const blob: Blob = input.files[0]
+const file: AsyncBuffer = asyncBufferFromBlob(blob)
+const data = await parquetReadObjects({ file })
+```
+
 #### ArrayBuffer
 
 You can provide an `ArrayBuffer` anywhere that an `AsyncBuffer` is expected. This is useful if you already have the entire parquet file in memory.
