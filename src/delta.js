@@ -2,7 +2,7 @@
  * @import {DataReader} from '../src/types.js'
  */
 
-import { readVarInt, readZigZag, readZigZagBigInt } from './thrift.js'
+import { readVarInt, readZigZagBigInt } from './thrift.js'
 
 /**
  * @param {DataReader} reader
@@ -79,7 +79,7 @@ function deltaBinaryUnpackInt32(reader, count, output) {
   const blockSize = readVarInt(reader)
   const miniblockPerBlock = readVarInt(reader)
   readVarInt(reader)
-  let value = readZigZag(reader)
+  let value = readZigZagInt33(reader)
   let outputIndex = 0
   output[outputIndex++] = value
   const valuesPerMiniblock = blockSize / miniblockPerBlock
@@ -120,8 +120,9 @@ function deltaBinaryUnpackInt32(reader, count, output) {
 }
 
 /**
- * Read a zigzag varint modulo 2^32. INT32 deltas can need 33 bits, which
- * readZigZag truncates, but only the low 32 bits of the decoded value matter.
+ * Read a zigzag varint modulo 2^32. INT32 deltas can need 33 bits, and so can
+ * a UINT32 first value above INT32_MAX written as a 64-bit zigzag. readZigZag
+ * truncates them, but only the low 32 bits of the decoded value matter.
  * readVarInt keeps the low 32 zigzag bits of a 5-byte varint; bit 32 is bit 4
  * of the fifth byte. Reusing readVarInt keeps the caller's hot loop fast.
  *
