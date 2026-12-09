@@ -5,6 +5,7 @@ import { deltaBinaryUnpack } from '../src/delta.js'
  * Build packed residuals and an independent modular BigInt reference result.
  * Padding is deliberately nonzero, including unused miniblock width bytes.
  * Width 33 and a 33-bit min delta match writers that use exact INT32 deltas.
+ * A first value above INT32_MAX matches UINT32 data written as a 64-bit zigzag.
  *
  * @param {number} count
  * @param {number} width
@@ -73,7 +74,7 @@ describe('deltaBinaryUnpack', () => {
   for (let width = 0; width <= 33; width++) {
     it(`decodes INT32 width ${width} with wrapping and padding`, () => {
       for (const count of [1, 2, 31, 32, 33, 34, 127, 128, 129, 130, 257]) {
-        for (const [first, min] of [[-2147483648, -2147483648], [2147483647, 2147483647], [0, -1], [2147483647, -4294967295]]) {
+        for (const [first, min] of [[-2147483648, -2147483648], [2147483647, 2147483647], [0, -1], [2147483647, -4294967295], [2147483648, 1], [4294967295, -4294967295]]) {
           for (const [blockSize, miniblocks] of [[128, 4], [256, 4], [128, 1]]) {
             const { bytes, expected } = fixture(count, width, first, min, blockSize, miniblocks)
             // Exercise both a DataView byteOffset and a nonzero reader offset.
