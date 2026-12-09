@@ -296,6 +296,16 @@ describe('convert function', () => {
     expect(convert(data, cd)).toEqual([ 17165069, 17165070 ])
   })
 
+  it('floors pre-1970 sub-millisecond timestamps instead of truncating', () => {
+    expect(DEFAULT_PARSERS.timestampFromMicroseconds(-1500n).getTime()).toBe(-2)
+    expect(DEFAULT_PARSERS.timestampFromMicroseconds(-1n).getTime()).toBe(-1)
+    expect(DEFAULT_PARSERS.timestampFromMicroseconds(-2000n).getTime()).toBe(-2)
+    expect(DEFAULT_PARSERS.timestampFromMicroseconds(1500n).getTime()).toBe(1)
+    expect(DEFAULT_PARSERS.timestampFromNanoseconds(-1500000n).getTime()).toBe(-2)
+    expect(DEFAULT_PARSERS.timestampFromNanoseconds(-1n).getTime()).toBe(-1)
+    expect(DEFAULT_PARSERS.timestampFromNanoseconds(1500000n).getTime()).toBe(1)
+  })
+
   it('respects custom parsers - timestampFromMicroseconds', () => {
     const data = [1716506900000000n, 1716507000000000n]
     /** @type {ColumnDecoder} */
