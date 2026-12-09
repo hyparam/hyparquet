@@ -8,7 +8,6 @@ import { DEFAULT_PARSERS } from './convert.js'
 import { readOffsetIndex } from './indexes.js'
 import { coalesceByteRanges, prefetchAsyncBuffer, runLimit } from './plan.js'
 import { isFlatColumn } from './schema.js'
-import { flatten } from './utils.js'
 
 /**
  * Read a row group from a file-like object.
@@ -190,48 +189,67 @@ async function readSelectedPages(options, groupPlan, { skipped, fetches }, colum
  * @returns {Promise<Record<string, any>[] | any[][]>} resolves to row data
  */
 export async function asyncGroupToRows({ asyncColumns }, selectStart, selectEnd, columns, rowFormat) {
-  // TODO: do it without flatten
-  const asyncPages = await Promise.all(asyncColumns.map(column =>
-    column.data.then(({ skipped, data }) => ({ skipped, data: flatten(data) }))
-  ))
-
-  // transpose columns into rows
-  const selectCount = selectEnd - selectStart
-  if (rowFormat === 'object') {
-    /** @type {Record<string, any>[]} */
-    const groupData = Array(selectCount)
-    for (let selectRow = 0; selectRow < selectCount; selectRow++) {
-      // return each row as an object
-      /** @type {Record<string, any>} */
-      const rowData = {}
-      for (let i = 0; i < asyncColumns.length; i++) {
-        const { data, skipped } = asyncPages[i]
-        rowData[asyncColumns[i].pathInSchema[0]] = data[selectStart + selectRow - skipped]
-      }
-      groupData[selectRow] = rowData
-    }
-    return groupData
-  }
+  const asyncPages = await Promise.all(asyncColumns.map(column => column.data))
 
   // careful mapping of column order for rowFormat: array
-  const includedColumnNames = asyncColumns
-    .map(child => child.pathInSchema[0])
-    .filter(name => !columns || columns.includes(name))
-  const columnOrder = columns ?? includedColumnNames
-  const columnIndexes = columnOrder.map(name => asyncColumns.findIndex(column => column.pathInSchema[0] === name))
+  let columnIndexes = asyncColumns.map((_, i) => i)
+  if (rowFormat !== 'object') {
+    const includedColumnNames = asyncColumns
+      .map(child => child.pathInSchema[0])
+      .filter(name => !columns || columns.includes(name))
+    const columnOrder = columns ?? includedColumnNames
+    columnIndexes = columnOrder.map(name => {
+      const colIdx = asyncColumns.findIndex(column => column.pathInSchema[0] === name)
+      if (colIdx < 0) throw new Error(`parquet column not found: ${name}`)
+      return colIdx
+    })
+  }
+  const keys = columnIndexes.map(i => asyncColumns[i].pathInSchema[0])
+  const numColumns = columnIndexes.length
 
-  /** @type {any[][]} */
-  const groupData = Array(selectCount)
-  for (let selectRow = 0; selectRow < selectCount; selectRow++) {
-    // return each row as an array
-    const rowData = Array(asyncColumns.length)
-    for (let i = 0; i < columnOrder.length; i++) {
-      const colIdx = columnIndexes[i]
-      if (colIdx < 0) throw new Error(`parquet column not found: ${columnOrder[i]}`)
-      const { data, skipped } = asyncPages[colIdx]
-      rowData[i] = data[selectStart + selectRow - skipped]
+  // cursor into each column's pages, so pages are not concatenated
+  /** @type {DecodedArray[]} */
+  const pages = columnIndexes.map(() => [])
+  const pageStarts = columnIndexes.map(i => asyncPages[i].skipped)
+  const pageIndexes = columnIndexes.map(() => -1)
+
+  // transpose columns into rows, in runs of rows where every column stays in one page
+  /** @type {any[]} */
+  const groupData = Array(selectEnd - selectStart)
+  let row = selectStart
+  while (row < selectEnd) {
+    let runEnd = selectEnd
+    for (let i = 0; i < numColumns; i++) {
+      const { data } = asyncPages[columnIndexes[i]]
+      while (row >= pageStarts[i] + pages[i].length && pageIndexes[i] < data.length - 1) {
+        pageStarts[i] += pages[i].length
+        pages[i] = data[++pageIndexes[i]]
+      }
+      // rows past the last page are undefined
+      const pageEnd = pageStarts[i] + pages[i].length
+      if (pageEnd > row && pageEnd < runEnd) runEnd = pageEnd
     }
-    groupData[selectRow] = rowData
+    if (rowFormat === 'object') {
+      for (let r = row; r < runEnd; r++) {
+        // return each row as an object
+        /** @type {Record<string, any>} */
+        const rowData = {}
+        for (let i = 0; i < numColumns; i++) {
+          rowData[keys[i]] = pages[i][r - pageStarts[i]]
+        }
+        groupData[r - selectStart] = rowData
+      }
+    } else {
+      for (let r = row; r < runEnd; r++) {
+        // return each row as an array
+        const rowData = Array(asyncColumns.length)
+        for (let i = 0; i < numColumns; i++) {
+          rowData[i] = pages[i][r - pageStarts[i]]
+        }
+        groupData[r - selectStart] = rowData
+      }
+    }
+    row = runEnd
   }
   return groupData
 }
