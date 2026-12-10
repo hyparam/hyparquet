@@ -90,3 +90,34 @@ describe('assembleAsync', () => {
     ])
   })
 })
+
+describe('asyncGroupToRows', () => {
+  it('transposes columns whose page boundaries do not line up', async () => {
+    const group = {
+      groupStart: 0,
+      groupRows: 8,
+      asyncColumns: [
+        { pathInSchema: ['a'], data: Promise.resolve({ skipped: 0, data: [[0, 1, 2], new Int32Array([3, 4]), [], [5, 6, 7]] }) },
+        { pathInSchema: ['b'], data: Promise.resolve({ skipped: 1, data: [['b1'], ['b2', 'b3', 'b4', 'b5'], ['b6', 'b7']] }) },
+        { pathInSchema: ['c'], data: Promise.resolve({ skipped: 0, data: [[true, false, true, false, true, false]] }) },
+      ],
+    }
+    expect(await asyncGroupToRows(group, 0, 8, undefined, 'object')).toEqual([
+      { a: 0, b: undefined, c: true },
+      { a: 1, b: 'b1', c: false },
+      { a: 2, b: 'b2', c: true },
+      { a: 3, b: 'b3', c: false },
+      { a: 4, b: 'b4', c: true },
+      { a: 5, b: 'b5', c: false },
+      { a: 6, b: 'b6', c: undefined },
+      { a: 7, b: 'b7', c: undefined },
+    ])
+    const rows = await asyncGroupToRows(group, 2, 6, ['c', 'a'], 'array')
+    expect(rows.map(row => row.slice(0, 2))).toEqual([
+      [true, 2],
+      [false, 3],
+      [true, 4],
+      [false, 5],
+    ])
+  })
+})
