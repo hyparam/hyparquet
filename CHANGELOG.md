@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.35.1]
+ - Faster row assembly: transpose rows without flattening column pages (#222)
+
 ## [1.35.0]
  - Add asyncBufferFromBlob (#219)
  - Floor pre-1970 timestamps to the containing millisecond (#220)

@@ -1,6 +1,6 @@
 {
   "name": "hyparquet",
-  "version": "1.35.0",
+  "version": "1.35.1",
   "description": "Parquet file parser for JavaScript",
   "author": "Hyperparam",
   "homepage": "https://hyperparam.app",
@@ -61,7 +61,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.16.0",
     "eslint-plugin-jsdoc": "65.7.5",
