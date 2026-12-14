@@ -117,6 +117,20 @@ describe('cachedAsyncBuffer', () => {
     expect(slice).toHaveBeenCalledTimes(6)
   })
 
+  it('returns synchronous reads without wrapping them in a promise', async () => {
+    const data = Uint8Array.of(0, 1, 2, 3, 4, 5)
+    const slice = vi.fn((start, end) => data.slice(start, end).buffer)
+    const file = cachedAsyncBuffer({ byteLength: data.length, slice }, { minSize: 0 })
+
+    const first = file.slice(0, 4)
+    expect(first).toBeInstanceOf(ArrayBuffer)
+    expect(file.slice(0, 4)).toBe(first)
+    const inner = file.slice(1, 3)
+    expect(inner).toBeInstanceOf(ArrayBuffer)
+    expect(new Uint8Array(await inner)).toEqual(Uint8Array.of(1, 2))
+    expect(slice).toHaveBeenCalledTimes(1)
+  })
+
   it('does not let a failed covering read block future subranges', async () => {
     const slice = vi.fn().mockRejectedValueOnce(new Error('failed')).mockResolvedValue(new ArrayBuffer(2))
     const file = cachedAsyncBuffer({ byteLength: 10, slice }, { minSize: 0 })

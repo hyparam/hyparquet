@@ -270,18 +270,22 @@ export function cachedAsyncBuffer(file, { minSize = defaultInitialFetchSize } = 
         return range.bytes.slice(offset - range.start, limit - range.start)
       }
       const key = `${offset},${limit}`
-      let promise = pending.get(key)
-      if (!promise) {
-        // cache miss, read from file
-        promise = Promise.resolve(file.slice(start, end)).then(bytes => {
+      const inflight = pending.get(key)
+      if (inflight) return inflight
+      // cache miss, read from file
+      const buffer = file.slice(start, end)
+      if (buffer instanceof Promise) {
+        pending.set(key, buffer)
+        buffer.then(bytes => {
           // replace smaller ranges covered by this read
           ranges = ranges.filter(r => r.start < offset || limit < r.end)
           ranges.push({ start: offset, end: limit, bytes })
-          return bytes
-        }).finally(() => pending.delete(key))
-        pending.set(key, promise)
+        }).finally(() => pending.delete(key)).catch(() => {})
+      } else {
+        ranges = ranges.filter(r => r.start < offset || limit < r.end)
+        ranges.push({ start: offset, end: limit, bytes: buffer })
       }
-      return promise
+      return buffer
     },
   }
 }
