@@ -227,9 +227,9 @@ export function asyncBufferFromBlob(blob) {
 }
 
 /**
- * Reuse cached and in-flight reads that cover the requested range.
- * Exact hits return the original buffer. Smaller slices are copied on demand
- * so the cache doesn't retain duplicate bytes.
+ * Returns a cached layer on top of an AsyncBuffer. For caching slices of a file
+ * that are read multiple times, possibly over a network.
+ * Completed reads also serve any smaller range they cover.
  *
  * @param {AsyncBuffer} file file-like object to cache
  * @param {{ minSize?: number }} [options]
@@ -237,54 +237,53 @@ export function asyncBufferFromBlob(blob) {
  */
 export function cachedAsyncBuffer(file, { minSize = defaultInitialFetchSize } = {}) {
   const { byteLength } = file
-  /** @type {{start: number, end: number, buffer: Awaitable<ArrayBuffer>}[]} */
-  const ranges = []
-
-  /**
-   * @param {number} start
-   * @param {number} [end]
-   * @returns {Awaitable<ArrayBuffer>}
-   */
-  function slice(start, end) {
-    if (start < 0 && end !== undefined) throw new Error(`invalid suffix range [${start}, ${end}]`)
-    if (end !== undefined && start > end) throw new Error(`invalid empty range [${start}, ${end}]`)
-    const offset = start < 0 ? Math.max(0, byteLength + start) : start
-    const limit = end ?? byteLength
-
-    // No stored range contains another, so both starts and ends increase.
-    // The last range starting at or before offset reaches furthest.
-    let lo = 0
-    let hi = ranges.length
-    while (lo < hi) {
-      const mid = lo + hi >>> 1
-      if (ranges[mid].start <= offset) lo = mid + 1
-      else hi = mid
+  if (byteLength < minSize) {
+    // Cache whole file if it's small
+    const buffer = file.slice(0, byteLength)
+    return {
+      byteLength,
+      async slice(start, end) {
+        return (await buffer).slice(start, end)
+      },
     }
-    const range = ranges[lo - 1]
-    if (range && range.end >= limit) {
-      if (range.start === offset && range.end === limit) return range.buffer
-      return Promise.resolve(range.buffer).then(buffer => buffer.slice(offset - range.start, limit - range.start))
-    }
-
-    // Replace any smaller ranges fully covered by this read.
-    if (range?.start === offset) lo--
-    let to = lo
-    while (to < ranges.length && ranges[to].end <= limit) to++
-    const buffer = file.slice(start, end)
-    const entry = { start: offset, end: limit, buffer }
-    if (lo === ranges.length) ranges.push(entry)
-    else ranges.splice(lo, to - lo, entry)
-    if (buffer instanceof Promise) {
-      buffer.catch(() => {
-        const index = ranges.indexOf(entry)
-        if (index >= 0) ranges.splice(index, 1)
-      })
-    }
-    return buffer
   }
+  /** @type {{start: number, end: number, bytes: ArrayBuffer}[]} */
+  let ranges = [] // completed reads
+  /** @type {Map<string, Promise<ArrayBuffer>>} */
+  const pending = new Map() // in-flight reads
+  return {
+    byteLength,
+    /**
+     * @param {number} start
+     * @param {number} [end]
+     * @returns {Awaitable<ArrayBuffer>}
+     */
+    slice(start, end) {
+      if (start < 0 && end !== undefined) throw new Error(`invalid suffix range [${start}, ${end}]`)
+      if (end !== undefined && start > end) throw new Error(`invalid empty range [${start}, ${end}]`)
+      const offset = start < 0 ? Math.max(0, byteLength + start) : start
+      const limit = end ?? byteLength
 
-  if (byteLength < minSize) slice(0, byteLength)
-  return { byteLength, slice }
+      const range = ranges.find(r => r.start <= offset && limit <= r.end)
+      if (range) {
+        if (range.start === offset && range.end === limit) return range.bytes
+        return range.bytes.slice(offset - range.start, limit - range.start)
+      }
+      const key = `${offset},${limit}`
+      let promise = pending.get(key)
+      if (!promise) {
+        // cache miss, read from file
+        promise = Promise.resolve(file.slice(start, end)).then(bytes => {
+          // replace smaller ranges covered by this read
+          ranges = ranges.filter(r => r.start < offset || limit < r.end)
+          ranges.push({ start: offset, end: limit, bytes })
+          return bytes
+        }).finally(() => pending.delete(key))
+        pending.set(key, promise)
+      }
+      return promise
+    },
+  }
 }
 
 /**
