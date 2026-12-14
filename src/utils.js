@@ -274,7 +274,7 @@ export function cachedAsyncBuffer(file, { minSize = defaultInitialFetchSize } = 
       if (inflight) return inflight
       // cache miss, read from file
       const buffer = file.slice(start, end)
-      if (buffer instanceof Promise) {
+      if ('then' in buffer) {
         pending.set(key, buffer)
         buffer.then(bytes => {
           // replace smaller ranges covered by this read

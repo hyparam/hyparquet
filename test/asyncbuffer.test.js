@@ -1,4 +1,5 @@
 import fs from 'fs'
+import { runInNewContext } from 'node:vm'
 import { describe, expect, it, vi } from 'vitest'
 import { parquetReadObjects } from '../src/index.js'
 import { asyncBufferFromBlob, cachedAsyncBuffer } from '../src/utils.js'
@@ -58,6 +59,17 @@ describe('cachedAsyncBuffer', () => {
     expect(await file.slice(2, 4)).not.toBe(await interior)
     expect(new Uint8Array(await file.slice(1, 3))).toEqual(Uint8Array.of(1, 2))
     expect(new Uint8Array(await file.slice(-2))).toEqual(Uint8Array.of(4, 5))
+    expect(slice).toHaveBeenCalledTimes(1)
+  })
+
+  it('serves cached subranges when slice returns a promise from another realm', async () => {
+    const ForeignPromise = runInNewContext('Promise')
+    const data = Uint8Array.of(0, 1, 2, 3)
+    const slice = vi.fn((start, end) => ForeignPromise.resolve(data.slice(start, end).buffer))
+    const file = cachedAsyncBuffer({ byteLength: data.length, slice }, { minSize: 0 })
+
+    await file.slice(0, 4)
+    expect(new Uint8Array(await file.slice(1, 3))).toEqual(Uint8Array.of(1, 2))
     expect(slice).toHaveBeenCalledTimes(1)
   })
 
