@@ -123,6 +123,7 @@ describe('parquetMetadataAsync', () => {
 
 describe('convertMetadata', () => {
   it('converts BYTE_ARRAY decimal statistics to numbers', () => {
+    /** @type {import('../src/types.js').SchemaElement} */
     const element = { name: 'd', type: 'BYTE_ARRAY', converted_type: 'DECIMAL', scale: 2, precision: 10 }
     // 0x04D2 = 1234, scale 2 => 12.34
     expect(convertMetadata(new Uint8Array([0x04, 0xd2]), element, DEFAULT_PARSERS)).toBe(12.34)
