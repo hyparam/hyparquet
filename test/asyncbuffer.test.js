@@ -44,6 +44,56 @@ describe('cachedAsyncBuffer', () => {
     expect(slice5).toBe(slice3)
   })
 
+  it('serves arbitrary subranges of an in-flight read without caching copies', async () => {
+    const data = Uint8Array.of(0, 1, 2, 3, 4, 5)
+    const slice = vi.fn((start, end) => Promise.resolve(data.slice(start, end).buffer))
+    const file = cachedAsyncBuffer({ byteLength: data.length, slice }, { minSize: 0 })
+
+    const longer = file.slice(-5)
+    const interior = file.slice(2, 4)
+    expect(file.slice(1, 6)).toBe(longer)
+    expect(new Uint8Array(await interior)).toEqual(Uint8Array.of(2, 3))
+    expect(await file.slice(2, 4)).not.toBe(await interior)
+    expect(new Uint8Array(await file.slice(1, 3))).toEqual(Uint8Array.of(1, 2))
+    expect(new Uint8Array(await file.slice(-2))).toEqual(Uint8Array.of(4, 5))
+    expect(slice).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps partial overlaps and replaces contained ranges in any insertion order', async () => {
+    const data = Uint8Array.from({ length: 32 }, (_, i) => i)
+    const slice = vi.fn((start, end) => data.slice(start, end).buffer)
+    const file = cachedAsyncBuffer({ byteLength: data.length, slice }, { minSize: 0 })
+
+    const right = file.slice(16, 24)
+    const left = file.slice(0, 8)
+    file.slice(4, 10)
+    file.slice(12, 16)
+    const middle = file.slice(4, 20)
+    expect(file.slice(0, 8)).toBe(left)
+    expect(file.slice(16, 24)).toBe(right)
+    expect(file.slice(4, 20)).toBe(middle)
+    expect(new Uint8Array(await file.slice(6, 19))).toEqual(data.slice(6, 19))
+    const whole = file.slice(0)
+    expect(file.slice(-32)).toBe(whole)
+    expect(new Uint8Array(await file.slice(3, 28))).toEqual(data.slice(3, 28))
+    expect(slice).toHaveBeenCalledTimes(6)
+  })
+
+  it('does not let a failed covering read block future subranges', async () => {
+    const slice = vi.fn().mockRejectedValueOnce(new Error('failed')).mockResolvedValue(new ArrayBuffer(2))
+    const file = cachedAsyncBuffer({ byteLength: 10, slice }, { minSize: 0 })
+    await expect(file.slice(0, 10)).rejects.toThrow('failed')
+    expect((await file.slice(2, 4)).byteLength).toBe(2)
+    expect(slice).toHaveBeenCalledTimes(2)
+  })
+
+  it('validates ranges before looking for a covering read', () => {
+    const file = cachedAsyncBuffer(new ArrayBuffer(10), { minSize: 0 })
+    file.slice(0)
+    expect(() => file.slice(-2, 4)).toThrow('invalid suffix range')
+    expect(() => file.slice(4, 2)).toThrow('invalid empty range')
+  })
+
   it('caches whole file if it is smaller than minSize', async () => {
     const slice = vi.fn(async (start, end) => {
       // Simulate an async slice operation
@@ -55,14 +105,12 @@ describe('cachedAsyncBuffer', () => {
     })
     const cachedFile = cachedAsyncBuffer({ byteLength: 1000, slice })
 
-    // Test cache miss
+    expect(cachedFile.slice(0)).toBe(slice.mock.results[0].value)
+    expect(cachedFile.slice(-1000)).toBe(slice.mock.results[0].value)
     const slice1 = await cachedFile.slice(0, 100)
-    expect(slice).toHaveBeenCalledTimes(1)
     expect(slice1.byteLength).toBe(100)
-
-    // Test cache hit for the same range
     const slice2 = await cachedFile.slice(0, 100)
-    expect(slice).toHaveBeenCalledTimes(1) // No additional call
+    expect(slice).toHaveBeenCalledTimes(1)
     expect(slice2).toEqual(slice1) // Same data
     expect(slice2).not.toBe(slice1) // Different object
 
