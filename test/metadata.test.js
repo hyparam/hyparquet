@@ -1,5 +1,7 @@
 import fs from 'fs'
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_PARSERS } from '../src/convert.js'
+import { convertMetadata } from '../src/metadata.js'
 import { parquetMetadata, parquetMetadataAsync, toJson } from '../src/index.js'
 import { asyncBufferFromFile } from '../src/node.js'
 import { fileToJson } from './helpers.js'
@@ -116,5 +118,16 @@ describe('parquetMetadataAsync', () => {
     const { buffer } = new Uint8Array([255, 255, 255, 255, 80, 65, 82, 49])
     await expect(parquetMetadataAsync(buffer)).rejects
       .toThrow('parquet metadata length 4294967295 exceeds available buffer 0')
+  })
+})
+
+describe('convertMetadata', () => {
+  it('converts BYTE_ARRAY decimal statistics to numbers', () => {
+    /** @type {import('../src/types.js').SchemaElement} */
+    const element = { name: 'd', type: 'BYTE_ARRAY', converted_type: 'DECIMAL', scale: 2, precision: 10 }
+    // 0x04D2 = 1234, scale 2 => 12.34
+    expect(convertMetadata(new Uint8Array([0x04, 0xd2]), element, DEFAULT_PARSERS)).toBe(12.34)
+    // 0xFF38 = -200 (two's complement), scale 2 => -2
+    expect(convertMetadata(new Uint8Array([0xff, 0x38]), element, DEFAULT_PARSERS)).toBe(-2)
   })
 })
