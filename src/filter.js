@@ -135,14 +135,16 @@ export function canSkipRowGroup({ rowGroup, physicalColumns, filter, strict = tr
     const columnIndex = physicalColumns.indexOf(field)
     if (columnIndex === -1) continue
 
+    const element = schemaElements?.[field]
     const stats = rowGroup.columns[columnIndex].meta_data?.statistics
     const { min, max, min_value, max_value, null_count: nullCount } = stats || {}
-    const minVal = min_value !== undefined ? min_value : min
-    const maxVal = max_value !== undefined ? max_value : max
+    // deprecated min/max are only valid bounds for columns with a signed sort order
+    const useDeprecated = hasSignedSortOrder(element)
+    const minVal = min_value !== undefined ? min_value : useDeprecated ? min : undefined
+    const maxVal = max_value !== undefined ? max_value : useDeprecated ? max : undefined
     const haveStats = minVal !== undefined && maxVal !== undefined
 
     const bloom = bloomFilters?.[field]
-    const element = schemaElements?.[field]
     const matchingNulls = matchFilter({ value: null }, { value: condition }, strict) &&
       (nullCount === undefined || nullCount > 0)
 
@@ -161,6 +163,20 @@ export function canSkipRowGroup({ rowGroup, physicalColumns, filter, strict = tr
   }
 
   return false
+}
+
+/**
+ * The deprecated min/max statistics were written using signed comparison, which
+ * is the wrong order for unsigned integers and byte arrays (strings, decimals).
+ *
+ * @param {SchemaElement} [element]
+ * @returns {boolean} false if the sort order is not signed, or not known
+ */
+function hasSignedSortOrder(element) {
+  if (!element) return false
+  const { type, converted_type, logical_type } = element
+  if (converted_type?.startsWith('UINT_') || logical_type?.type === 'INTEGER' && !logical_type.isSigned) return false
+  return type === 'BOOLEAN' || type === 'INT32' || type === 'INT64' || type === 'FLOAT' || type === 'DOUBLE'
 }
 
 /**

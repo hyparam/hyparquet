@@ -616,6 +616,13 @@ describe('parquetRead', () => {
     }
   })
 
+  it('does not skip row groups on legacy statistics of FIXED_LEN_BYTE_ARRAY decimals', async () => {
+    // written by parquet-mr 1.8.2 with deprecated min 2 and max 24, but the column holds 1
+    const file = await asyncBufferFromFile('test/files/fixed_length_decimal.parquet')
+    const rows = await parquetReadObjects({ file, filter: { value: { $eq: 1 } } })
+    expect(rows).toEqual([{ value: 1 }])
+  })
+
   it('requires compressors for compressed files', async () => {
     const file = await asyncBufferFromFile('test/files/rle_boolean_encoding.parquet')
     await expect(parquetReadObjects({ file }))
