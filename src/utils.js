@@ -299,9 +299,14 @@ export function cachedAsyncBuffer(file, { minSize = defaultInitialFetchSize } = 
  * @returns {CachedRange | undefined}
  */
 function cachedRange(ranges, start, end, bytes) {
-  // Sequential reads usually belong just before the footer.
+  // Check the last two ranges first for sequential reads after the footer.
+  let lo = 0
   let i = ranges.length
-  while (i && ranges[i - 1].start > start) i--
+  while (lo < i) {
+    const mid = i >= ranges.length - 1 ? i - 1 : lo + i >>> 1
+    if (ranges[mid].start <= start) lo = mid + 1
+    else i = mid
+  }
   const prev = ranges[i - 1]
   if (prev && prev.end >= end) return prev
   if (bytes) {
