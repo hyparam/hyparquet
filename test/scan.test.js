@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parquetMetadataAsync, parquetScan } from '../src/index.js'
+import { cachedAsyncBuffer, parquetMetadataAsync, parquetScan } from '../src/index.js'
 import { asyncBufferFromFile } from '../src/node.js'
 import { parquetReadColumn } from '../src/read.js'
 import { countingBuffer } from './helpers.js'
@@ -89,6 +89,19 @@ describe('parquetScan', () => {
     expect(content[0]).toMatch(/^brown data sit fox/)
     expect(counted.fetches).toBe(2) // offset index and selected page
     expect(counted.bytes).toBe(892)
+  })
+
+  it('reuses the dictionary fetched with the first page for a later span', async () => {
+    const file = await asyncBufferFromFile('test/files/page_index.parquet')
+    const metadata = await parquetMetadataAsync(file)
+    const counted = countingBuffer(file)
+    const cached = cachedAsyncBuffer(counted, { minSize: 0 })
+    const scan = await parquetScan({ file: cached, metadata, columns: ['category'] })
+
+    expect(await scan.readColumn({ column: 'category', rowStart: 1, rowEnd: 2 })).toEqual(['cat-1'])
+    expect(counted.fetches).toBe(2) // offset index and dictionary with first page
+    expect(await scan.readColumn({ column: 'category', rowStart: 1202, rowEnd: 1203 })).toEqual(['cat-2'])
+    expect(counted.fetches).toBe(3) // only the later data page
   })
 
   it('uses row-group statistics for candidate-range pruning', async () => {

@@ -229,15 +229,17 @@ export function asyncBufferFromBlob(blob) {
 /**
  * Returns a cached layer on top of an AsyncBuffer. For caching slices of a file
  * that are read multiple times, possibly over a network.
+ * Completed reads also serve any smaller range they cover.
  *
  * @param {AsyncBuffer} file file-like object to cache
  * @param {{ minSize?: number }} [options]
  * @returns {AsyncBuffer} cached file-like object
  */
-export function cachedAsyncBuffer({ byteLength, slice }, { minSize = defaultInitialFetchSize } = {}) {
+export function cachedAsyncBuffer(file, { minSize = defaultInitialFetchSize } = {}) {
+  const { byteLength } = file
   if (byteLength < minSize) {
     // Cache whole file if it's small
-    const buffer = slice(0, byteLength)
+    const buffer = file.slice(0, byteLength)
     return {
       byteLength,
       async slice(start, end) {
@@ -245,7 +247,11 @@ export function cachedAsyncBuffer({ byteLength, slice }, { minSize = defaultInit
       },
     }
   }
-  const cache = new Map()
+  /** @type {CachedRange[]} */
+  const ranges = []
+  /** @type {Map<string, Promise<ArrayBuffer>>} */
+  const pending = new Map() // in-flight reads
+
   return {
     byteLength,
     /**
@@ -254,39 +260,61 @@ export function cachedAsyncBuffer({ byteLength, slice }, { minSize = defaultInit
      * @returns {Awaitable<ArrayBuffer>}
      */
     slice(start, end) {
-      const key = cacheKey(start, end, byteLength)
-      const cached = cache.get(key)
-      if (cached) return cached
+      if (start < 0 && end !== undefined) throw new Error(`invalid suffix range [${start}, ${end}]`)
+      if (end !== undefined && start > end) throw new Error(`invalid empty range [${start}, ${end}]`)
+      const offset = start < 0 ? Math.max(0, byteLength + start) : start
+      const limit = end ?? byteLength
+
+      const range = cachedRange(ranges, offset, limit)
+      if (range) {
+        if (range.start === offset && range.end === limit) return range.bytes
+        return range.bytes.slice(offset - range.start, limit - range.start)
+      }
+      const key = `${offset},${limit}`
+      const inflight = pending.get(key)
+      if (inflight) return inflight
       // cache miss, read from file
-      const promise = slice(start, end)
-      cache.set(key, promise)
-      return promise
+      const buffer = file.slice(start, end)
+      if ('then' in buffer) {
+        pending.set(key, buffer)
+        buffer.then(bytes => {
+          cachedRange(ranges, offset, limit, bytes)
+        }).finally(() => pending.delete(key)).catch(() => {})
+      } else {
+        cachedRange(ranges, offset, limit, buffer)
+      }
+      return buffer
     },
   }
 }
 
+/** @typedef {{start: number, end: number, bytes: ArrayBuffer}} CachedRange */
 
 /**
- * Returns canonical cache key for a byte range 'start,end'.
- * Normalize int-range and suffix-range requests to the same key.
- *
- * @param {number} start start byte of range
- * @param {number} [end] end byte of range, or undefined for suffix range
- * @param {number} [size] size of file, or undefined for suffix range
- * @returns {string}
+ * Find a covering range or insert newly read bytes on a miss.
+ * @param {CachedRange[]} ranges
+ * @param {number} start
+ * @param {number} end
+ * @param {ArrayBuffer} [bytes]
+ * @returns {CachedRange | undefined}
  */
-function cacheKey(start, end, size) {
-  if (start < 0) {
-    if (end !== undefined) throw new Error(`invalid suffix range [${start}, ${end}]`)
-    if (size === undefined) return `${start},`
-    return `${size + start},${size}`
-  } else if (end !== undefined) {
-    if (start > end) throw new Error(`invalid empty range [${start}, ${end}]`)
-    return `${start},${end}`
-  } else if (size === undefined) {
-    return `${start},`
-  } else {
-    return `${start},${size}`
+function cachedRange(ranges, start, end, bytes) {
+  // Check the last two ranges first for sequential reads after the footer.
+  let lo = 0
+  let i = ranges.length
+  while (lo < i) {
+    const mid = i >= ranges.length - 1 ? i - 1 : lo + i >>> 1
+    if (ranges[mid].start <= start) lo = mid + 1
+    else i = mid
+  }
+  const prev = ranges[i - 1]
+  if (prev && prev.end >= end) return prev
+  if (bytes) {
+    // Remove contained ranges so both starts and ends stay sorted.
+    if (prev?.start === start) i--
+    let j = i
+    while (j < ranges.length && ranges[j].end <= end) j++
+    ranges.splice(i, j - i, { start, end, bytes })
   }
 }
 
