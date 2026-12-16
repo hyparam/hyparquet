@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hashParquetValue, sbbfInsert } from '../src/bloom.js'
-import { canSkipRowGroup, matchFilter } from '../src/filter.js'
+import { canSkipRowGroup, filterPageRanges, matchFilter } from '../src/filter.js'
 
 /**
  * @import { BloomFilter, RowGroup, SchemaElement } from '../src/types.js'
@@ -120,8 +120,8 @@ describe('matchFilter', () => {
 
 describe('canSkipRowGroup', () => {
   /**
-   * @param {number | Date} min
-   * @param {number | Date} max
+   * @param {number | string | Date} min
+   * @param {number | string | Date} max
    * @returns {RowGroup}
    */
   function makeRowGroup(min, max) {
@@ -144,6 +144,21 @@ describe('canSkipRowGroup', () => {
       num_rows: 1000n,
     }
   }
+
+  it('keeps JSON strings when the bounds include JSON quotes', () => {
+    const filter = { x: { $eq: 'a' } }
+    const rowGroup = makeRowGroup('"a"', '"a"')
+    /** @type {SchemaElement[]} */
+    const elements = [
+      { name: 'x', type: 'BYTE_ARRAY', logical_type: { type: 'JSON' } },
+      { name: 'x', type: 'BYTE_ARRAY', converted_type: 'JSON' },
+    ]
+    for (const element of elements) {
+      expect(canSkipRowGroup({ filter, rowGroup, physicalColumns: ['x'], schemaElements: { x: element } })).toBe(false)
+      const x = { element, pageStarts: [0], minValues: ['"a"'], maxValues: ['"a"'], nullPages: [false] }
+      expect(filterPageRanges(filter, { x }, 1)).toEqual([[0, 1]])
+    }
+  })
 
   it('returns false when no filter or column not found', () => {
     expect(canSkipRowGroup({ filter: { unknown: { $gt: 5 } }, rowGroup: makeRowGroup(1, 10), physicalColumns: ['x'] })).toBe(false)

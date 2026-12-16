@@ -194,6 +194,8 @@ function bloomExcludes(bloom, element, value) {
  */
 function canSkipStats(condition, minVal, maxVal, strict, element) {
   if (minVal === undefined || maxVal === undefined) return false
+  // JSON bounds compare serialized bytes, while filters compare parsed values.
+  if (element?.converted_type === 'JSON' || element?.logical_type?.type === 'JSON') return false
   const mayContainNaN = element?.type === 'FLOAT' || element?.type === 'DOUBLE' || element?.logical_type?.type === 'FLOAT16'
   for (const [operator, target] of Object.entries(condition || {})) {
     const minComparison = compareParquetValues(minVal, target, strict, element)
