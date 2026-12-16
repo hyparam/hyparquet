@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.35.2]
+ - Read DECIMAL, LIST, MAP, DATE and JSON columns declared only through LogicalType (#235)
+ - Ignore JSON min/max statistics when filtering (#237)
+ - Reuse cached byte ranges for subrange reads in cachedAsyncBuffer (#223)
+
 ## [1.35.1]
  - Faster row assembly: transpose rows without flattening column pages (#222)
 
