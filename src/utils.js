@@ -247,10 +247,11 @@ export function cachedAsyncBuffer(file, { minSize = defaultInitialFetchSize } = 
       },
     }
   }
-  /** @type {{start: number, end: number, bytes: ArrayBuffer}[]} */
-  let ranges = [] // completed reads
+  /** @type {CachedRange[]} */
+  const ranges = []
   /** @type {Map<string, Promise<ArrayBuffer>>} */
   const pending = new Map() // in-flight reads
+
   return {
     byteLength,
     /**
@@ -264,7 +265,7 @@ export function cachedAsyncBuffer(file, { minSize = defaultInitialFetchSize } = 
       const offset = start < 0 ? Math.max(0, byteLength + start) : start
       const limit = end ?? byteLength
 
-      const range = ranges.find(r => r.start <= offset && limit <= r.end)
+      const range = cachedRange(ranges, offset, limit)
       if (range) {
         if (range.start === offset && range.end === limit) return range.bytes
         return range.bytes.slice(offset - range.start, limit - range.start)
@@ -277,16 +278,38 @@ export function cachedAsyncBuffer(file, { minSize = defaultInitialFetchSize } = 
       if ('then' in buffer) {
         pending.set(key, buffer)
         buffer.then(bytes => {
-          // replace smaller ranges covered by this read
-          ranges = ranges.filter(r => r.start < offset || limit < r.end)
-          ranges.push({ start: offset, end: limit, bytes })
+          cachedRange(ranges, offset, limit, bytes)
         }).finally(() => pending.delete(key)).catch(() => {})
       } else {
-        ranges = ranges.filter(r => r.start < offset || limit < r.end)
-        ranges.push({ start: offset, end: limit, bytes: buffer })
+        cachedRange(ranges, offset, limit, buffer)
       }
       return buffer
     },
+  }
+}
+
+/** @typedef {{start: number, end: number, bytes: ArrayBuffer}} CachedRange */
+
+/**
+ * Find a covering range or insert newly read bytes on a miss.
+ * @param {CachedRange[]} ranges
+ * @param {number} start
+ * @param {number} end
+ * @param {ArrayBuffer} [bytes]
+ * @returns {CachedRange | undefined}
+ */
+function cachedRange(ranges, start, end, bytes) {
+  // Sequential reads usually belong just before the footer.
+  let i = ranges.length
+  while (i && ranges[i - 1].start > start) i--
+  const prev = ranges[i - 1]
+  if (prev && prev.end >= end) return prev
+  if (bytes) {
+    // Remove contained ranges so both starts and ends stay sorted.
+    if (prev?.start === start) i--
+    let j = i
+    while (j < ranges.length && ranges[j].end <= end) j++
+    ranges.splice(i, j - i, { start, end, bytes })
   }
 }
 

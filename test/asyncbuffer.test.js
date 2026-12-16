@@ -96,6 +96,21 @@ describe('cachedAsyncBuffer', () => {
     expect(slice).toHaveBeenCalledTimes(2)
   })
 
+  it('keeps the covering range when a smaller read finishes last', async () => {
+    const data = Uint8Array.of(0, 1, 2, 3, 4, 5)
+    const slice = vi.fn((start, end) => Promise.resolve(data.slice(start, end).buffer))
+    const file = cachedAsyncBuffer({ byteLength: data.length, slice }, { minSize: 0 })
+
+    const footer = await file.slice(-2)
+    await file.slice(0, 1)
+    const large = file.slice(1, 4)
+    const small = file.slice(2, 3)
+    await Promise.all([large, small])
+    expect(new Uint8Array(await file.slice(2, 4))).toEqual(data.slice(2, 4))
+    expect(file.slice(4, 6)).toBe(footer)
+    expect(slice).toHaveBeenCalledTimes(4)
+  })
+
   it('keeps completed ranges when a larger covering read fails', async () => {
     const slice = vi.fn()
       .mockResolvedValueOnce(Uint8Array.of(4, 5).buffer)
