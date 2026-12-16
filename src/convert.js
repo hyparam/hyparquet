@@ -1,7 +1,7 @@
 import { wkbToGeojson } from './wkb.js'
 
 /**
- * @import {ColumnDecoder, DecodedArray, Encoding, ParquetParsers} from '../src/types.js'
+ * @import {ColumnDecoder, DecodedArray, Encoding, ParquetParsers, SchemaElement} from '../src/types.js'
  */
 
 // ignoreBOM keeps a leading U+FEFF in strings instead of stripping it
@@ -105,8 +105,9 @@ export function convert(data, columnDecoder) {
   if (isVariant && type === 'BYTE_ARRAY' && ctype !== 'UTF8' && ltype?.type !== 'STRING') {
     return data
   }
-  if (ctype === 'DECIMAL') {
-    const scale = element.scale || 0
+  // ConvertedType is deprecated, so a writer may set only LogicalType
+  if (ctype === 'DECIMAL' || ltype?.type === 'DECIMAL') {
+    const scale = decimalScale(element)
     // divide rather than multiply by 10 ** -scale, which is inexact
     // (3 * 10 ** -1 is 0.30000000000000004, 3 / 10 ** 1 is 0.3)
     const factor = 10 ** scale
@@ -124,7 +125,7 @@ export function convert(data, columnDecoder) {
   if (!ctype && type === 'INT96') {
     return Array.from(data).map(v => parsers.timestampFromNanoseconds(parseInt96Nanos(v)))
   }
-  if (ctype === 'DATE') {
+  if (ctype === 'DATE' || ltype?.type === 'DATE') {
     return Array.from(data).map(v => parsers.dateFromDays(v))
   }
   if (ctype === 'TIMESTAMP_MILLIS') {
@@ -133,7 +134,7 @@ export function convert(data, columnDecoder) {
   if (ctype === 'TIMESTAMP_MICROS') {
     return Array.from(data).map(v => parsers.timestampFromMicroseconds(v))
   }
-  if (ctype === 'JSON') {
+  if (ctype === 'JSON' || ltype?.type === 'JSON') {
     return data.map(v => parsers.jsonFromBytes(v))
   }
   if (ctype === 'BSON') {
@@ -184,6 +185,17 @@ export function convert(data, columnDecoder) {
     return arr
   }
   return data
+}
+
+/**
+ * Scale of a DECIMAL column, from the legacy field or else the LogicalType.
+ *
+ * @param {SchemaElement} element
+ * @returns {number}
+ */
+export function decimalScale(element) {
+  const ltype = element.logical_type
+  return element.scale ?? (ltype?.type === 'DECIMAL' ? ltype.scale : undefined) ?? 0
 }
 
 /**

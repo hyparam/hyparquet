@@ -116,7 +116,8 @@ export function getMaxDefinitionLevel(schemaPath) {
  */
 export function isListLike(schema) {
   if (!schema) return false
-  if (schema.element.converted_type !== 'LIST') return false
+  const { converted_type, logical_type } = schema.element
+  if (converted_type !== 'LIST' && logical_type?.type !== 'LIST') return false
   if (schema.children.length > 1) return false
 
   const firstChild = schema.children[0]
@@ -134,7 +135,8 @@ export function isListLike(schema) {
  */
 export function isMapLike(schema) {
   if (!schema) return false
-  if (schema.element.converted_type !== 'MAP') return false
+  const { converted_type, logical_type } = schema.element
+  if (converted_type !== 'MAP' && logical_type?.type !== 'MAP') return false
   if (schema.children.length > 1) return false
 
   const firstChild = schema.children[0]

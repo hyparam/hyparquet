@@ -10,7 +10,6 @@
       "repetition_type": "OPTIONAL",
       "name": "l",
       "num_children": 1,
-      "converted_type": "LIST",
       "logical_type": {
         "type": "LIST"
       }
@@ -29,7 +28,6 @@
       "repetition_type": "OPTIONAL",
       "name": "m",
       "num_children": 1,
-      "converted_type": "MAP",
       "logical_type": {
         "type": "MAP"
       }
@@ -56,7 +54,6 @@
       "type": "INT32",
       "repetition_type": "OPTIONAL",
       "name": "d9",
-      "converted_type": "DECIMAL",
       "scale": 3,
       "precision": 9,
       "logical_type": {
@@ -69,7 +66,6 @@
       "type": "INT64",
       "repetition_type": "OPTIONAL",
       "name": "d18",
-      "converted_type": "DECIMAL",
       "scale": 2,
       "precision": 18,
       "logical_type": {
@@ -83,7 +79,6 @@
       "type_length": 16,
       "repetition_type": "OPTIONAL",
       "name": "d38",
-      "converted_type": "DECIMAL",
       "scale": 2,
       "precision": 38,
       "logical_type": {

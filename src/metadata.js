@@ -1,11 +1,11 @@
 import { CompressionCodecs, ConvertedTypes, EdgeInterpolationAlgorithms, Encodings, FieldRepetitionTypes, PageTypes, ParquetTypes } from './constants.js'
-import { DEFAULT_PARSERS, parseDecimal, parseFloat16 } from './convert.js'
+import { DEFAULT_PARSERS, decimalScale, parseDecimal, parseFloat16 } from './convert.js'
 import { getSchemaPath } from './schema.js'
 import { deserializeTCompactProtocol } from './thrift.js'
 import { markGeoColumns } from './geoparquet.js'
 
 /**
- * @import {AsyncBuffer, ConvertedType, FileMetaData, KeyValue, LogicalType, MetadataOptions, MinMaxType, ParquetParsers, SchemaElement, SchemaTree, Statistics, TimeUnit} from '../src/types.js'
+ * @import {AsyncBuffer, FileMetaData, KeyValue, LogicalType, MetadataOptions, MinMaxType, ParquetParsers, SchemaElement, SchemaTree, Statistics, TimeUnit} from '../src/types.js'
  */
 
 export const defaultInitialFetchSize = 1 << 19 // 512kb
@@ -120,24 +120,18 @@ export function parquetMetadata(arrayBuffer, { parsers, geoparquet = true } = {}
   // Parse metadata from thrift data
   const version = metadata.field_1
   /** @type {SchemaElement[]} */
-  const schema = metadata.field_2.map((/** @type {any} */ field) => {
-    const logical_type = logicalType(field.field_10)
-    // ConvertedType is deprecated, so a writer may set only LogicalType
-    const implied = field.field_6 === undefined ? impliedConvertedType(logical_type) : undefined
-    const decimal = implied === 'DECIMAL' && logical_type?.type === 'DECIMAL' ? logical_type : undefined
-    return {
-      type: ParquetTypes[field.field_1],
-      type_length: field.field_2,
-      repetition_type: FieldRepetitionTypes[field.field_3],
-      name: decode(field.field_4),
-      num_children: field.field_5,
-      converted_type: implied ?? ConvertedTypes[field.field_6],
-      scale: field.field_7 ?? decimal?.scale,
-      precision: field.field_8 ?? decimal?.precision,
-      field_id: field.field_9,
-      logical_type,
-    }
-  })
+  const schema = metadata.field_2.map((/** @type {any} */ field) => ({
+    type: ParquetTypes[field.field_1],
+    type_length: field.field_2,
+    repetition_type: FieldRepetitionTypes[field.field_3],
+    name: decode(field.field_4),
+    num_children: field.field_5,
+    converted_type: ConvertedTypes[field.field_6],
+    scale: field.field_7,
+    precision: field.field_8,
+    field_id: field.field_9,
+    logical_type: logicalType(field.field_10),
+  }))
   // schema element per column index
   const columnSchema = schema.filter(e => e.type)
   const num_rows = metadata.field_3
@@ -290,23 +284,6 @@ function logicalType(logicalType) {
 }
 
 /**
- * ConvertedType equivalent of a LogicalType, for the types whose reading
- * depends on converted_type. Others are read from logical_type directly.
- *
- * @param {LogicalType | undefined} logicalType
- * @returns {ConvertedType | undefined}
- */
-function impliedConvertedType(logicalType) {
-  switch (logicalType?.type) {
-  case 'MAP': return 'MAP'
-  case 'LIST': return 'LIST'
-  case 'DECIMAL': return 'DECIMAL'
-  case 'DATE': return 'DATE'
-  case 'JSON': return 'JSON'
-  }
-}
-
-/**
  * @param {any} unit
  * @returns {TimeUnit}
  */
@@ -352,13 +329,14 @@ export function convertMetadata(value, schema, parsers) {
   const view = new DataView(value.buffer, value.byteOffset, value.byteLength)
   if (type === 'FLOAT' && view.byteLength === 4) return view.getFloat32(0, true)
   if (type === 'DOUBLE' && view.byteLength === 8) return view.getFloat64(0, true)
-  if (type === 'INT32' && converted_type === 'DECIMAL' && view.byteLength === 4) {
-    return view.getInt32(0, true) / 10 ** (schema.scale || 0)
+  const decimal = converted_type === 'DECIMAL' || logical_type?.type === 'DECIMAL'
+  if (type === 'INT32' && decimal && view.byteLength === 4) {
+    return view.getInt32(0, true) / 10 ** decimalScale(schema)
   }
-  if (type === 'INT64' && converted_type === 'DECIMAL' && view.byteLength === 8) {
-    return Number(view.getBigInt64(0, true)) / 10 ** (schema.scale || 0)
+  if (type === 'INT64' && decimal && view.byteLength === 8) {
+    return Number(view.getBigInt64(0, true)) / 10 ** decimalScale(schema)
   }
-  if (type === 'INT32' && converted_type === 'DATE') return parsers.dateFromDays(view.getInt32(0, true))
+  if (type === 'INT32' && (converted_type === 'DATE' || logical_type?.type === 'DATE')) return parsers.dateFromDays(view.getInt32(0, true))
   if (type === 'INT64' && converted_type === 'TIMESTAMP_MILLIS') return parsers.timestampFromMilliseconds(view.getBigInt64(0, true))
   if (type === 'INT64' && converted_type === 'TIMESTAMP_MICROS') return parsers.timestampFromMicroseconds(view.getBigInt64(0, true))
   if (type === 'INT64' && logical_type?.type === 'TIMESTAMP' && logical_type?.unit === 'NANOS') return parsers.timestampFromNanoseconds(view.getBigInt64(0, true))
@@ -370,8 +348,8 @@ export function convertMetadata(value, schema, parsers) {
   if (type === 'INT64' && unsigned && view.byteLength === 8) return view.getBigUint64(0, true)
   if (type === 'INT32' && view.byteLength === 4) return view.getInt32(0, true)
   if (type === 'INT64' && view.byteLength === 8) return view.getBigInt64(0, true)
-  if (converted_type === 'DECIMAL') {
-    const scale = schema.scale || 0
+  if (decimal) {
+    const scale = decimalScale(schema)
     return scale > 308 ? parseDecimal(value) * 10 ** -scale : parseDecimal(value) / 10 ** scale
   }
   if (logical_type?.type === 'FLOAT16') return parseFloat16(value)
