@@ -102,7 +102,7 @@ export function convert(data, columnDecoder) {
 
   // Skip utf8 conversion for plain BYTE_ARRAY inside VARIANT
   const isVariant = schemaPath?.some(s => s.element.logical_type?.type === 'VARIANT')
-  if (isVariant && type === 'BYTE_ARRAY' && ctype !== 'UTF8' && ltype?.type !== 'STRING') {
+  if (isVariant && type === 'BYTE_ARRAY' && ctype !== 'UTF8' && ltype?.type !== 'STRING' && ctype !== 'DECIMAL' && ltype?.type !== 'DECIMAL') {
     return data
   }
   if (ctype === 'DECIMAL') {
