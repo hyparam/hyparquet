@@ -159,19 +159,28 @@ export function parquetPlanGroup({ rowGroup, schemaTree, groupStart, groupRows, 
 
   /** @type {ByteRange[]} */
   const columnRanges = []
-  /** @type {ByteRange | undefined} */
-  let run
+  /** @type {ByteRange[]} */
+  const runRanges = []
   for (const chunk of chunks) {
     if ('pageLocations' in chunk) continue
     if ('offsetIndex' in chunk) {
       indexes.push(chunk.offsetIndex)
     } else if (columns) {
       columnRanges.push(chunk.range)
-    } else if (run && chunk.range.endByte - run.startByte <= runLimit) {
-      run.endByte = chunk.range.endByte
+    } else {
+      runRanges.push(chunk.range)
+    }
+  }
+  // column chunks are not required to be stored in schema order, so join them in file order
+  runRanges.sort((a, b) => a.startByte - b.startByte)
+  /** @type {ByteRange | undefined} */
+  let run
+  for (const range of runRanges) {
+    if (run && range.endByte - run.startByte <= runLimit) {
+      run.endByte = Math.max(run.endByte, range.endByte)
     } else {
       if (run) fetches.push(run)
-      run = { ...chunk.range }
+      run = { ...range }
     }
   }
   if (run) fetches.push(run)
