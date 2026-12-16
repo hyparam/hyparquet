@@ -5,7 +5,7 @@ import { deserializeTCompactProtocol } from './thrift.js'
 import { markGeoColumns } from './geoparquet.js'
 
 /**
- * @import {AsyncBuffer, FileMetaData, KeyValue, LogicalType, MetadataOptions, MinMaxType, ParquetParsers, SchemaElement, SchemaTree, Statistics, TimeUnit} from '../src/types.js'
+ * @import {AsyncBuffer, ConvertedType, FileMetaData, KeyValue, LogicalType, MetadataOptions, MinMaxType, ParquetParsers, SchemaElement, SchemaTree, Statistics, TimeUnit} from '../src/types.js'
  */
 
 export const defaultInitialFetchSize = 1 << 19 // 512kb
@@ -120,18 +120,24 @@ export function parquetMetadata(arrayBuffer, { parsers, geoparquet = true } = {}
   // Parse metadata from thrift data
   const version = metadata.field_1
   /** @type {SchemaElement[]} */
-  const schema = metadata.field_2.map((/** @type {any} */ field) => ({
-    type: ParquetTypes[field.field_1],
-    type_length: field.field_2,
-    repetition_type: FieldRepetitionTypes[field.field_3],
-    name: decode(field.field_4),
-    num_children: field.field_5,
-    converted_type: ConvertedTypes[field.field_6],
-    scale: field.field_7,
-    precision: field.field_8,
-    field_id: field.field_9,
-    logical_type: logicalType(field.field_10),
-  }))
+  const schema = metadata.field_2.map((/** @type {any} */ field) => {
+    const logical_type = logicalType(field.field_10)
+    // ConvertedType is deprecated, so a writer may set only LogicalType
+    const implied = field.field_6 === undefined ? impliedConvertedType(logical_type) : undefined
+    const decimal = implied === 'DECIMAL' && logical_type?.type === 'DECIMAL' ? logical_type : undefined
+    return {
+      type: ParquetTypes[field.field_1],
+      type_length: field.field_2,
+      repetition_type: FieldRepetitionTypes[field.field_3],
+      name: decode(field.field_4),
+      num_children: field.field_5,
+      converted_type: implied ?? ConvertedTypes[field.field_6],
+      scale: field.field_7 ?? decimal?.scale,
+      precision: field.field_8 ?? decimal?.precision,
+      field_id: field.field_9,
+      logical_type,
+    }
+  })
   // schema element per column index
   const columnSchema = schema.filter(e => e.type)
   const num_rows = metadata.field_3
@@ -281,6 +287,23 @@ function logicalType(logicalType) {
   }
   if (logicalType?.field_19) return { type: 'FILE' }
   return logicalType
+}
+
+/**
+ * ConvertedType equivalent of a LogicalType, for the types whose reading
+ * depends on converted_type. Others are read from logical_type directly.
+ *
+ * @param {LogicalType | undefined} logicalType
+ * @returns {ConvertedType | undefined}
+ */
+function impliedConvertedType(logicalType) {
+  switch (logicalType?.type) {
+  case 'MAP': return 'MAP'
+  case 'LIST': return 'LIST'
+  case 'DECIMAL': return 'DECIMAL'
+  case 'DATE': return 'DATE'
+  case 'JSON': return 'JSON'
+  }
 }
 
 /**
