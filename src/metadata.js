@@ -5,7 +5,7 @@ import { deserializeTCompactProtocol } from './thrift.js'
 import { markGeoColumns } from './geoparquet.js'
 
 /**
- * @import {AsyncBuffer, FileMetaData, KeyValue, LogicalType, MetadataOptions, MinMaxType, ParquetParsers, SchemaElement, SchemaTree, Statistics, TimeUnit} from '../src/types.js'
+ * @import {AsyncBuffer, ColumnOrder, FileMetaData, KeyValue, LogicalType, MetadataOptions, MinMaxType, ParquetParsers, SchemaElement, SchemaTree, Statistics, TimeUnit} from '../src/types.js'
  */
 
 export const defaultInitialFetchSize = 1 << 19 // 512kb
@@ -205,6 +205,8 @@ export function parquetMetadata(arrayBuffer, { parsers, geoparquet = true } = {}
     value: decode(kv.field_2),
   }))
   const created_by = decode(metadata.field_6)
+  /** @type {ColumnOrder[] | undefined} */
+  const column_orders = metadata.field_7?.map((/** @type {any} */ order) => order.field_1 ? 'TYPE_ORDER' : 'UNKNOWN')
 
   if (geoparquet) {
     markGeoColumns(schema, key_value_metadata)
@@ -217,6 +219,7 @@ export function parquetMetadata(arrayBuffer, { parsers, geoparquet = true } = {}
     row_groups,
     key_value_metadata,
     created_by,
+    column_orders,
     metadata_length: metadataLength,
   }
 }

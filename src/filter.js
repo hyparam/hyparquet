@@ -1,5 +1,5 @@
 /**
- * @import {BloomFilter, ColumnPageStats, PageRanges, ParquetQueryFilter, RowGroup, SchemaElement} from '../src/types.js'
+ * @import {BloomFilter, ColumnOrder, ColumnPageStats, PageRanges, ParquetQueryFilter, RowGroup, SchemaElement} from '../src/types.js'
  */
 
 import { hashParquetValue, sbbfContains } from './bloom.js'
@@ -98,6 +98,19 @@ function matchesIn(value, targets, strict) {
 }
 
 /**
+ * Whether min/max statistics for a column use the type-defined sort order.
+ * Files without column_orders only have the type order.
+ *
+ * @param {ColumnOrder[] | undefined} columnOrders
+ * @param {number} columnIndex
+ * @returns {boolean}
+ */
+export function hasTypeOrder(columnOrders, columnIndex) {
+  const order = columnOrders?.[columnIndex]
+  return order === undefined || order === 'TYPE_ORDER'
+}
+
+/**
  * Check if a row group can be skipped based on filter and column statistics,
  * optionally consulting per-column bloom filters for equality predicates that
  * statistics can't decide.
@@ -109,19 +122,20 @@ function matchesIn(value, targets, strict) {
  * @param {boolean} [options.strict]
  * @param {Record<string, BloomFilter>} [options.bloomFilters] keyed by filter path
  * @param {Record<string, SchemaElement>} [options.schemaElements] keyed by physical leaf path
+ * @param {ColumnOrder[]} [options.columnOrders] FileMetaData.column_orders, by leaf column index
  * @returns {boolean} true if the row group can be skipped
  */
-export function canSkipRowGroup({ rowGroup, physicalColumns, filter, strict = true, bloomFilters, schemaElements }) {
+export function canSkipRowGroup({ rowGroup, physicalColumns, filter, strict = true, bloomFilters, schemaElements, columnOrders }) {
   if (!filter) return false
 
   // Handle logical operators
   if ('$and' in filter && Array.isArray(filter.$and)) {
     // For AND, we can skip if ANY condition allows skipping
-    return filter.$and.some(subFilter => canSkipRowGroup({ rowGroup, physicalColumns, filter: subFilter, strict, bloomFilters, schemaElements }))
+    return filter.$and.some(subFilter => canSkipRowGroup({ rowGroup, physicalColumns, filter: subFilter, strict, bloomFilters, schemaElements, columnOrders }))
   }
   if ('$or' in filter && Array.isArray(filter.$or)) {
     // For OR, we can skip only if ALL conditions allow skipping
-    return filter.$or.every(subFilter => canSkipRowGroup({ rowGroup, physicalColumns, filter: subFilter, strict, bloomFilters, schemaElements }))
+    return filter.$or.every(subFilter => canSkipRowGroup({ rowGroup, physicalColumns, filter: subFilter, strict, bloomFilters, schemaElements, columnOrders }))
   }
   if ('$nor' in filter && Array.isArray(filter.$nor)) {
     // For NOR, we can skip if none of the conditions allow skipping
@@ -139,7 +153,8 @@ export function canSkipRowGroup({ rowGroup, physicalColumns, filter, strict = tr
     const { min, max, min_value, max_value, null_count: nullCount } = stats || {}
     const minVal = min_value !== undefined ? min_value : min
     const maxVal = max_value !== undefined ? max_value : max
-    const haveStats = minVal !== undefined && maxVal !== undefined
+    // min/max under a column order this reader does not support must be ignored
+    const haveStats = minVal !== undefined && maxVal !== undefined && hasTypeOrder(columnOrders, columnIndex)
 
     const bloom = bloomFilters?.[field]
     const element = schemaElements?.[field]

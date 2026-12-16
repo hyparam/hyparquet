@@ -147,6 +147,12 @@ export interface DataReader {
 }
 
 // Parquet file metadata types
+/**
+ * Sort order used for a column's min/max statistics.
+ * UNKNOWN is any order this reader does not support; its statistics must not be used.
+ */
+export type ColumnOrder = 'TYPE_ORDER' | 'UNKNOWN'
+
 export interface FileMetaData {
   version: number
   schema: SchemaElement[]
@@ -154,7 +160,7 @@ export interface FileMetaData {
   row_groups: RowGroup[]
   key_value_metadata?: KeyValue[]
   created_by?: string
-  // column_orders?: ColumnOrder[]
+  column_orders?: ColumnOrder[]
   // encryption_algorithm?: EncryptionAlgorithm
   // footer_signing_key_metadata?: Uint8Array
   metadata_length: number

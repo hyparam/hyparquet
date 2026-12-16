@@ -243,6 +243,13 @@ describe('canSkipRowGroup', () => {
     expect(canSkipRowGroup({ ...options, filter: { x: { $nin: [5] } } })).toBe(false)
   })
 
+  it('ignores statistics under a column order the reader does not support', () => {
+    const rowGroup = makeRowGroup(10, 20)
+    const filter = { x: { $gt: 100 } }
+    expect(canSkipRowGroup({ filter, rowGroup, physicalColumns: ['x'], columnOrders: ['TYPE_ORDER'] })).toBe(true)
+    expect(canSkipRowGroup({ filter, rowGroup, physicalColumns: ['x'], columnOrders: ['UNKNOWN'] })).toBe(false)
+  })
+
   it('handles min/max fallback to legacy fields', () => {
     /** @type {any} */
     const rowGroup = { columns: [{ meta_data: { statistics: { min: 10, max: 20 } } }] }

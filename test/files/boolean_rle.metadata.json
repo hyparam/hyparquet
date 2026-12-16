@@ -6,6 +6,9 @@
       "value": "/////3YAAAAEAAAA8v///xQAAAAEAAEAAAAKAAsACAAKAAQA+P///wwAAAAIAAgAAAAEAAEAAAAEAAAA7P///ywAAAAgAAAAGAAAAAEGAAAQABIABAAQABEACAAAAAwAAAAAAPz///8EAAQADQAAAEJvb2xlYW5Db2x1bW4A"
     }
   ],
+  "column_orders": [
+    "TYPE_ORDER"
+  ],
   "metadata_length": 308,
   "num_rows": 15,
   "row_groups": [
