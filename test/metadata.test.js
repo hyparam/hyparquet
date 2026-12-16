@@ -1,10 +1,23 @@
 import fs from 'fs'
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_PARSERS } from '../src/convert.js'
+import { convertMetadata } from '../src/metadata.js'
 import { parquetMetadata, parquetMetadataAsync, toJson } from '../src/index.js'
 import { asyncBufferFromFile } from '../src/node.js'
 import { fileToJson } from './helpers.js'
 
 const files = fs.readdirSync('test/files').filter(f => f.endsWith('.parquet'))
+
+describe('convertMetadata', () => {
+  it('decodes BYTE_ARRAY decimal bounds as signed, scaled numbers', () => {
+    expect(convertMetadata(Uint8Array.of(123), {
+      name: 'x', type: 'BYTE_ARRAY', logical_type: { type: 'DECIMAL', scale: 2, precision: 4 },
+    }, DEFAULT_PARSERS)).toBe(1.23)
+    expect(convertMetadata(Uint8Array.of(0x85), {
+      name: 'x', type: 'BYTE_ARRAY', converted_type: 'DECIMAL', scale: 2, precision: 4,
+    }, DEFAULT_PARSERS)).toBe(-1.23)
+  })
+})
 
 describe('parquetMetadata', () => {
   files.forEach(file => {
