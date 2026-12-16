@@ -1,0 +1,703 @@
+{
+  "version": 2,
+  "schema": [
+    {
+      "repetition_type": "REQUIRED",
+      "name": "schema",
+      "num_children": 10
+    },
+    {
+      "repetition_type": "OPTIONAL",
+      "name": "l",
+      "num_children": 1,
+      "logical_type": {
+        "type": "LIST"
+      }
+    },
+    {
+      "repetition_type": "REPEATED",
+      "name": "list",
+      "num_children": 1
+    },
+    {
+      "type": "INT32",
+      "repetition_type": "OPTIONAL",
+      "name": "element"
+    },
+    {
+      "repetition_type": "OPTIONAL",
+      "name": "m",
+      "num_children": 1,
+      "logical_type": {
+        "type": "MAP"
+      }
+    },
+    {
+      "repetition_type": "REPEATED",
+      "name": "key_value",
+      "num_children": 2
+    },
+    {
+      "type": "BYTE_ARRAY",
+      "repetition_type": "REQUIRED",
+      "name": "key",
+      "logical_type": {
+        "type": "STRING"
+      }
+    },
+    {
+      "type": "INT32",
+      "repetition_type": "OPTIONAL",
+      "name": "value"
+    },
+    {
+      "type": "INT32",
+      "repetition_type": "OPTIONAL",
+      "name": "d9",
+      "scale": 3,
+      "precision": 9,
+      "logical_type": {
+        "type": "DECIMAL",
+        "scale": 3,
+        "precision": 9
+      }
+    },
+    {
+      "type": "INT64",
+      "repetition_type": "OPTIONAL",
+      "name": "d18",
+      "scale": 2,
+      "precision": 18,
+      "logical_type": {
+        "type": "DECIMAL",
+        "scale": 2,
+        "precision": 18
+      }
+    },
+    {
+      "type": "FIXED_LEN_BYTE_ARRAY",
+      "type_length": 16,
+      "repetition_type": "OPTIONAL",
+      "name": "d38",
+      "scale": 2,
+      "precision": 38,
+      "logical_type": {
+        "type": "DECIMAL",
+        "scale": 2,
+        "precision": 38
+      }
+    },
+    {
+      "type": "INT32",
+      "repetition_type": "OPTIONAL",
+      "name": "tm",
+      "logical_type": {
+        "type": "TIME",
+        "isAdjustedToUTC": false,
+        "unit": "MILLIS"
+      }
+    },
+    {
+      "type": "INT64",
+      "repetition_type": "OPTIONAL",
+      "name": "tu",
+      "logical_type": {
+        "type": "TIME",
+        "isAdjustedToUTC": false,
+        "unit": "MICROS"
+      }
+    },
+    {
+      "type": "INT32",
+      "repetition_type": "OPTIONAL",
+      "name": "u8",
+      "logical_type": {
+        "type": "INTEGER",
+        "bitWidth": 8,
+        "isSigned": false
+      }
+    },
+    {
+      "type": "INT32",
+      "repetition_type": "OPTIONAL",
+      "name": "u16",
+      "logical_type": {
+        "type": "INTEGER",
+        "bitWidth": 16,
+        "isSigned": false
+      }
+    },
+    {
+      "type": "INT32",
+      "repetition_type": "OPTIONAL",
+      "name": "i16",
+      "logical_type": {
+        "type": "INTEGER",
+        "bitWidth": 16,
+        "isSigned": true
+      }
+    }
+  ],
+  "num_rows": 4,
+  "row_groups": [
+    {
+      "columns": [
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "INT32",
+            "encodings": [
+              "PLAIN",
+              "RLE",
+              "RLE_DICTIONARY"
+            ],
+            "path_in_schema": [
+              "l",
+              "list",
+              "element"
+            ],
+            "codec": "SNAPPY",
+            "num_values": 6,
+            "total_uncompressed_size": 90,
+            "total_compressed_size": 94,
+            "data_page_offset": 32,
+            "dictionary_page_offset": 4,
+            "statistics": {
+              "max": 3,
+              "min": 1,
+              "null_count": 3,
+              "max_value": 3,
+              "min_value": 1,
+              "is_max_value_exact": true,
+              "is_min_value_exact": true
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DICTIONARY_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              },
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "RLE_DICTIONARY",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "repetition_level_histogram": [
+                4,
+                2
+              ],
+              "definition_level_histogram": [
+                1,
+                1,
+                1,
+                3
+              ]
+            }
+          }
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "BYTE_ARRAY",
+            "encodings": [
+              "PLAIN",
+              "RLE",
+              "RLE_DICTIONARY"
+            ],
+            "path_in_schema": [
+              "m",
+              "key_value",
+              "key"
+            ],
+            "codec": "SNAPPY",
+            "num_values": 5,
+            "total_uncompressed_size": 75,
+            "total_compressed_size": 79,
+            "data_page_offset": 129,
+            "dictionary_page_offset": 98,
+            "statistics": {
+              "null_count": 2,
+              "max_value": "c",
+              "min_value": "a",
+              "is_max_value_exact": true,
+              "is_min_value_exact": true
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DICTIONARY_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              },
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "RLE_DICTIONARY",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "unencoded_byte_array_data_bytes": 3,
+              "repetition_level_histogram": [
+                4,
+                1
+              ],
+              "definition_level_histogram": [
+                1,
+                1,
+                3
+              ]
+            }
+          }
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "INT32",
+            "encodings": [
+              "PLAIN",
+              "RLE",
+              "RLE_DICTIONARY"
+            ],
+            "path_in_schema": [
+              "m",
+              "key_value",
+              "value"
+            ],
+            "codec": "SNAPPY",
+            "num_values": 5,
+            "total_uncompressed_size": 85,
+            "total_compressed_size": 89,
+            "data_page_offset": 201,
+            "dictionary_page_offset": 177,
+            "statistics": {
+              "max": 3,
+              "min": 1,
+              "null_count": 3,
+              "max_value": 3,
+              "min_value": 1,
+              "is_max_value_exact": true,
+              "is_min_value_exact": true
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DICTIONARY_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              },
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "RLE_DICTIONARY",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "repetition_level_histogram": [
+                4,
+                1
+              ],
+              "definition_level_histogram": [
+                1,
+                1,
+                1,
+                2
+              ]
+            }
+          }
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "INT32",
+            "encodings": [
+              "PLAIN",
+              "RLE",
+              "RLE_DICTIONARY"
+            ],
+            "path_in_schema": [
+              "d9"
+            ],
+            "codec": "SNAPPY",
+            "num_values": 4,
+            "total_uncompressed_size": 83,
+            "total_compressed_size": 87,
+            "data_page_offset": 294,
+            "dictionary_page_offset": 266,
+            "statistics": {
+              "max": 12.5,
+              "min": -999999.999,
+              "null_count": 1,
+              "max_value": 12.5,
+              "min_value": -999999.999,
+              "is_max_value_exact": true,
+              "is_min_value_exact": true
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DICTIONARY_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              },
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "RLE_DICTIONARY",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "repetition_level_histogram": [],
+              "definition_level_histogram": [
+                1,
+                3
+              ]
+            }
+          }
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "INT64",
+            "encodings": [
+              "PLAIN",
+              "RLE",
+              "RLE_DICTIONARY"
+            ],
+            "path_in_schema": [
+              "d18"
+            ],
+            "codec": "SNAPPY",
+            "num_values": 4,
+            "total_uncompressed_size": 111,
+            "total_compressed_size": 112,
+            "data_page_offset": 390,
+            "dictionary_page_offset": 353,
+            "statistics": {
+              "max": 99.99,
+              "min": -1.23,
+              "null_count": 1,
+              "max_value": 99.99,
+              "min_value": -1.23,
+              "is_max_value_exact": true,
+              "is_min_value_exact": true
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DICTIONARY_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              },
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "RLE_DICTIONARY",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "repetition_level_histogram": [],
+              "definition_level_histogram": [
+                1,
+                3
+              ]
+            }
+          }
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "FIXED_LEN_BYTE_ARRAY",
+            "encodings": [
+              "PLAIN",
+              "RLE",
+              "RLE_DICTIONARY"
+            ],
+            "path_in_schema": [
+              "d38"
+            ],
+            "codec": "SNAPPY",
+            "num_values": 4,
+            "total_uncompressed_size": 167,
+            "total_compressed_size": 143,
+            "data_page_offset": 501,
+            "dictionary_page_offset": 465,
+            "statistics": {
+              "max": 99.99,
+              "min": -1.23,
+              "null_count": 1,
+              "max_value": 99.99,
+              "min_value": -1.23,
+              "is_max_value_exact": true,
+              "is_min_value_exact": true
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DICTIONARY_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              },
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "RLE_DICTIONARY",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "repetition_level_histogram": [],
+              "definition_level_histogram": [
+                1,
+                3
+              ]
+            }
+          }
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "INT32",
+            "encodings": [
+              "PLAIN",
+              "RLE",
+              "RLE_DICTIONARY"
+            ],
+            "path_in_schema": [
+              "tm"
+            ],
+            "codec": "SNAPPY",
+            "num_values": 4,
+            "total_uncompressed_size": 83,
+            "total_compressed_size": 87,
+            "data_page_offset": 636,
+            "dictionary_page_offset": 608,
+            "statistics": {
+              "max": 86399999,
+              "min": 0,
+              "null_count": 1,
+              "max_value": 86399999,
+              "min_value": 0,
+              "is_max_value_exact": true,
+              "is_min_value_exact": true
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DICTIONARY_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              },
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "RLE_DICTIONARY",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "repetition_level_histogram": [],
+              "definition_level_histogram": [
+                1,
+                3
+              ]
+            }
+          }
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "INT64",
+            "encodings": [
+              "PLAIN",
+              "RLE",
+              "RLE_DICTIONARY"
+            ],
+            "path_in_schema": [
+              "tu"
+            ],
+            "codec": "SNAPPY",
+            "num_values": 4,
+            "total_uncompressed_size": 111,
+            "total_compressed_size": 107,
+            "data_page_offset": 727,
+            "dictionary_page_offset": 695,
+            "statistics": {
+              "max": 86399999999,
+              "min": 0,
+              "null_count": 1,
+              "max_value": 86399999999,
+              "min_value": 0,
+              "is_max_value_exact": true,
+              "is_min_value_exact": true
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DICTIONARY_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              },
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "RLE_DICTIONARY",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "repetition_level_histogram": [],
+              "definition_level_histogram": [
+                1,
+                3
+              ]
+            }
+          }
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "INT32",
+            "encodings": [
+              "PLAIN",
+              "RLE",
+              "RLE_DICTIONARY"
+            ],
+            "path_in_schema": [
+              "u8"
+            ],
+            "codec": "SNAPPY",
+            "num_values": 4,
+            "total_uncompressed_size": 71,
+            "total_compressed_size": 75,
+            "data_page_offset": 830,
+            "dictionary_page_offset": 802,
+            "statistics": {
+              "null_count": 1,
+              "max_value": 255,
+              "min_value": 0,
+              "is_max_value_exact": true,
+              "is_min_value_exact": true
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DICTIONARY_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              },
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "RLE_DICTIONARY",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "repetition_level_histogram": [],
+              "definition_level_histogram": [
+                1,
+                3
+              ]
+            }
+          }
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "INT32",
+            "encodings": [
+              "PLAIN",
+              "RLE",
+              "RLE_DICTIONARY"
+            ],
+            "path_in_schema": [
+              "u16"
+            ],
+            "codec": "SNAPPY",
+            "num_values": 4,
+            "total_uncompressed_size": 71,
+            "total_compressed_size": 75,
+            "data_page_offset": 905,
+            "dictionary_page_offset": 877,
+            "statistics": {
+              "null_count": 1,
+              "max_value": 65535,
+              "min_value": 0,
+              "is_max_value_exact": true,
+              "is_min_value_exact": true
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DICTIONARY_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              },
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "RLE_DICTIONARY",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "repetition_level_histogram": [],
+              "definition_level_histogram": [
+                1,
+                3
+              ]
+            }
+          }
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "INT32",
+            "encodings": [
+              "PLAIN",
+              "RLE",
+              "RLE_DICTIONARY"
+            ],
+            "path_in_schema": [
+              "i16"
+            ],
+            "codec": "SNAPPY",
+            "num_values": 4,
+            "total_uncompressed_size": 83,
+            "total_compressed_size": 87,
+            "data_page_offset": 980,
+            "dictionary_page_offset": 952,
+            "statistics": {
+              "max": 7,
+              "min": -32768,
+              "null_count": 1,
+              "max_value": 7,
+              "min_value": -32768,
+              "is_max_value_exact": true,
+              "is_min_value_exact": true
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DICTIONARY_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              },
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "RLE_DICTIONARY",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "repetition_level_histogram": [],
+              "definition_level_histogram": [
+                1,
+                3
+              ]
+            }
+          }
+        }
+      ],
+      "total_byte_size": 1030,
+      "num_rows": 4,
+      "file_offset": 4,
+      "total_compressed_size": 1035
+    }
+  ],
+  "key_value_metadata": [
+    {
+      "key": "ARROW:schema",
+      "value": "//////ACAAAQAAAAAAAKAAwABgAFAAgACgAAAAABBAAMAAAACAAIAAAABAAIAAAABAAAAAoAAABMAgAAjAEAAFQBAAAkAQAA9AAAAMwAAACUAAAAYAAAADQAAAAEAAAAsP3//wAAAQIQAAAAFAAAAAQAAAAAAAAAAwAAAGkxNgCc/f//AAAAARAAAADc/f//AAABAhAAAAAUAAAABAAAAAAAAAADAAAAdTE2ANb///8QAAAABP7//wAAAQIQAAAAHAAAAAQAAAAAAAAAAgAAAHU4AAAAAAYACAAEAAYAAAAIAAAANP7//wAAAQkQAAAAHAAAAAQAAAAAAAAAAgAAAHR1AAAIAAwABgAIAAgAAAAAAAIAQAAAAGj+//8AAAEJEAAAABQAAAAEAAAAAAAAAAIAAAB0bQAAkP7//4z+//8AAAEHEAAAABQAAAAEAAAAAAAAAAMAAABkMzgAqP///yYAAAACAAAAuP7//wAAAQcQAAAAFAAAAAQAAAAAAAAAAwAAAGQxOADU////EgAAAAIAAADk/v//AAABBxAAAAAcAAAABAAAAAAAAAACAAAAZDkAAAgADAAEAAgACAAAAAkAAAADAAAAGP///wAAAREUAAAAGAAAAAQAAAABAAAAEAAAAAEAAABtAAAARP///6D///8AAAANGAAAACAAAAAEAAAAAgAAAFgAAAAUAAAABwAAAGVudHJpZXMAdP///3D///8AAAECEAAAABgAAAAEAAAAAAAAAAUAAAB2YWx1ZQAAAGD///8AAAABIAAAABAAFAAIAAAABwAMAAAAEAAQAAAAAAAABRAAAAAUAAAABAAAAAAAAAADAAAAa2V5ANj////U////AAABDBQAAAAcAAAABAAAAAEAAAAkAAAAAQAAAGwAAAAEAAQABAAAABAAFAAIAAYABwAMAAAAEAAQAAAAAAABAhAAAAAgAAAABAAAAAAAAAAEAAAAaXRlbQAAAAAIAAwACAAHAAgAAAAAAAABIAAAAA=="
+    }
+  ],
+  "created_by": "parquet-cpp-arrow version 25.0.1",
+  "metadata_length": 2435
+}

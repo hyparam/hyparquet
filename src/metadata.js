@@ -1,5 +1,5 @@
 import { CompressionCodecs, ConvertedTypes, EdgeInterpolationAlgorithms, Encodings, FieldRepetitionTypes, PageTypes, ParquetTypes } from './constants.js'
-import { DEFAULT_PARSERS, parseDecimal, parseFloat16 } from './convert.js'
+import { DEFAULT_PARSERS, decimalScale, parseDecimal, parseFloat16 } from './convert.js'
 import { getSchemaPath } from './schema.js'
 import { deserializeTCompactProtocol } from './thrift.js'
 import { markGeoColumns } from './geoparquet.js'
@@ -329,13 +329,14 @@ export function convertMetadata(value, schema, parsers) {
   const view = new DataView(value.buffer, value.byteOffset, value.byteLength)
   if (type === 'FLOAT' && view.byteLength === 4) return view.getFloat32(0, true)
   if (type === 'DOUBLE' && view.byteLength === 8) return view.getFloat64(0, true)
-  if (type === 'INT32' && converted_type === 'DECIMAL' && view.byteLength === 4) {
-    return view.getInt32(0, true) / 10 ** (schema.scale || 0)
+  const decimal = converted_type === 'DECIMAL' || logical_type?.type === 'DECIMAL'
+  if (type === 'INT32' && decimal && view.byteLength === 4) {
+    return view.getInt32(0, true) / 10 ** decimalScale(schema)
   }
-  if (type === 'INT64' && converted_type === 'DECIMAL' && view.byteLength === 8) {
-    return Number(view.getBigInt64(0, true)) / 10 ** (schema.scale || 0)
+  if (type === 'INT64' && decimal && view.byteLength === 8) {
+    return Number(view.getBigInt64(0, true)) / 10 ** decimalScale(schema)
   }
-  if (type === 'INT32' && converted_type === 'DATE') return parsers.dateFromDays(view.getInt32(0, true))
+  if (type === 'INT32' && (converted_type === 'DATE' || logical_type?.type === 'DATE')) return parsers.dateFromDays(view.getInt32(0, true))
   if (type === 'INT64' && converted_type === 'TIMESTAMP_MILLIS') return parsers.timestampFromMilliseconds(view.getBigInt64(0, true))
   if (type === 'INT64' && converted_type === 'TIMESTAMP_MICROS') return parsers.timestampFromMicroseconds(view.getBigInt64(0, true))
   if (type === 'INT64' && logical_type?.type === 'TIMESTAMP' && logical_type?.unit === 'NANOS') return parsers.timestampFromNanoseconds(view.getBigInt64(0, true))
@@ -347,8 +348,8 @@ export function convertMetadata(value, schema, parsers) {
   if (type === 'INT64' && unsigned && view.byteLength === 8) return view.getBigUint64(0, true)
   if (type === 'INT32' && view.byteLength === 4) return view.getInt32(0, true)
   if (type === 'INT64' && view.byteLength === 8) return view.getBigInt64(0, true)
-  if (converted_type === 'DECIMAL') {
-    const scale = schema.scale || 0
+  if (decimal) {
+    const scale = decimalScale(schema)
     return scale > 308 ? parseDecimal(value) * 10 ** -scale : parseDecimal(value) / 10 ** scale
   }
   if (logical_type?.type === 'FLOAT16') return parseFloat16(value)
