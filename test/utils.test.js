@@ -22,6 +22,11 @@ describe('toJson', () => {
     expect(toJson(date)).toBe(date.toISOString())
   })
 
+  it('convert invalid Date to null', () => {
+    // out-of-range timestamps (INT96 or otherwise) are unrepresentable as a Date
+    expect(toJson(new Date(NaN))).toBe(null)
+  })
+
   it('ignore undefined properties in objects', () => {
     expect(toJson({ a: undefined, b: 123n })).toEqual({ b: 123 })
   })

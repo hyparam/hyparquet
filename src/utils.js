@@ -16,7 +16,7 @@ export function toJson(obj) {
   if (Object.is(obj, -0)) return 0
   if (Array.isArray(obj)) return obj.map(toJson)
   if (obj instanceof Uint8Array) return Array.from(obj)
-  if (obj instanceof Date) return obj.toISOString()
+  if (obj instanceof Date) return Number.isNaN(obj.getTime()) ? null : obj.toISOString()
   if (obj instanceof Object) {
     /** @type {Record<string, unknown>} */
     const newObj = {}
