@@ -83,6 +83,14 @@ function readPlainInt64(reader, count) {
 /**
  * Read `count` int96 values.
  *
+ * The first 8 bytes are the unsigned nanoseconds within the day, the last 4 bytes
+ * are the Julian day, read signed (as parquet-mr writes it).
+ *
+ * A valid nanoseconds-of-day is below 86,400,000,000,000 (8.64e13), far below
+ * 2^63, so bit 63 set means the nanoseconds are out of range: reading the word with
+ * getBigInt64 sign-extends it and OR'ing that over the day word destroys the
+ * Julian day. Only such out-of-range values decode differently than before.
+ *
  * @param {DataReader} reader
  * @param {number} count
  * @returns {bigint[]}
@@ -90,7 +98,7 @@ function readPlainInt64(reader, count) {
 function readPlainInt96(reader, count) {
   const values = new Array(count)
   for (let i = 0; i < count; i++) {
-    const low = reader.view.getBigInt64(reader.offset + i * 12, true)
+    const low = reader.view.getBigUint64(reader.offset + i * 12, true)
     const high = reader.view.getInt32(reader.offset + i * 12 + 8, true)
     values[i] = BigInt(high) << 64n | low
   }

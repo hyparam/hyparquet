@@ -71,6 +71,39 @@ describe('readPlain', () => {
     expect(reader.offset).toBe(12)
   })
 
+  it('reads INT96 values whose nanoseconds word is unsigned above 2^63', () => {
+    const buffer = new ArrayBuffer(12)
+    const view = new DataView(buffer)
+
+    // The nanoseconds-of-day word is unsigned, so bit 63 can be set (a Spark-written
+    // far-future timestamp does this). Reading it with getBigInt64 sign-extends it
+    // across the Julian day word and returns a date from the wrong era.
+    const nanos = 0x8000000000000001n
+    const high = 0x01234567
+    view.setBigUint64(0, nanos, true)
+    view.setInt32(8, high, true)
+    const reader = { view, offset: 0 }
+    const result = readPlain(reader, 'INT96', 1, undefined)
+    const expectedValue = BigInt(high) << 64n | nanos
+    expect(result).toEqual([expectedValue])
+    expect(reader.offset).toBe(12)
+  })
+
+  it('reads INT96 values with a negative Julian day', () => {
+    const buffer = new ArrayBuffer(12)
+    const view = new DataView(buffer)
+    const nanos = 43200000000000n // 12:00:00
+    const high = -1 // days before the Julian epoch
+    view.setBigUint64(0, nanos, true)
+    view.setInt32(8, high, true)
+    const reader = { view, offset: 0 }
+    const result = readPlain(reader, 'INT96', 1, undefined)
+    expect(result).toEqual([BigInt(high) << 64n | nanos])
+    // the composite must still floor-divide back to the Julian day
+    expect(result[0] >> 64n).toBe(BigInt(high))
+    expect(result[0] & 0xffffffffffffffffn).toBe(nanos)
+  })
+
   it('reads FLOAT values', () => {
     const view = new DataView(new ArrayBuffer(4))
     view.setFloat32(0, 1234.5, true) // little-endian

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { compressors } from 'hyparquet-compressors'
 import { parquetMetadataAsync, parquetRead, parquetReadObjects, rowIndex } from '../src/index.js'
 import { asyncBufferFromFile } from '../src/node.js'
 import { countingBuffer } from './helpers.js'
@@ -620,6 +621,25 @@ describe('parquetRead', () => {
     const file = await asyncBufferFromFile('test/files/rle_boolean_encoding.parquet')
     await expect(parquetReadObjects({ file }))
       .rejects.toThrow('parquet unsupported compression codec: GZIP')
+  })
+
+  it('reads an out-of-range INT96 timestamp as an Invalid Date', async () => {
+    // The last row of int96_from_spark.parquet has a Julian day word that is negative,
+    // so the decoded instant is far outside the range a JavaScript Date can represent.
+    // Before the nanoseconds word was read unsigned, this row decoded to a valid but
+    // wrong date (-004128-06-12T14:32:44.157Z) instead.
+    const file = await asyncBufferFromFile('test/files/int96_from_spark.parquet')
+    await parquetRead({
+      file,
+      compressors,
+      onComplete(rows) {
+        expect(rows.length).toBe(6)
+        expect(rows[0][0]).toEqual(new Date('2024-01-01T20:34:56.123Z'))
+        expect(rows[4][0]).toBe(null)
+        expect(rows[5][0]).toBeInstanceOf(Date)
+        expect(Number.isNaN(rows[5][0].getTime())).toBe(true)
+      },
+    })
   })
 
   it('does not leak unhandled rejections when a row group read fails', async () => {

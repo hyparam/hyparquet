@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "schema": [
+    {
+      "name": "spark_schema",
+      "num_children": 1
+    },
+    {
+      "type": "INT96",
+      "repetition_type": "OPTIONAL",
+      "name": "a"
+    }
+  ],
+  "num_rows": 6,
+  "row_groups": [
+    {
+      "columns": [
+        {
+          "file_offset": 81,
+          "meta_data": {
+            "type": "INT96",
+            "encodings": [
+              "PLAIN_DICTIONARY",
+              "BIT_PACKED",
+              "RLE"
+            ],
+            "path_in_schema": [
+              "a"
+            ],
+            "codec": "SNAPPY",
+            "num_values": 6,
+            "total_uncompressed_size": 113,
+            "total_compressed_size": 113,
+            "data_page_offset": 81,
+            "dictionary_page_offset": 4,
+            "statistics": {
+              "null_count": 1
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DICTIONARY_PAGE",
+                "encoding": "PLAIN_DICTIONARY",
+                "count": 1
+              },
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "PLAIN_DICTIONARY",
+                "count": 1
+              }
+            ]
+          },
+          "offset_index_offset": 117,
+          "offset_index_length": 11
+        }
+      ],
+      "total_byte_size": 113,
+      "num_rows": 6,
+      "file_offset": 4,
+      "total_compressed_size": 113,
+      "ordinal": 0
+    }
+  ],
+  "key_value_metadata": [
+    {
+      "key": "org.apache.spark.version",
+      "value": "3.4.3"
+    },
+    {
+      "key": "org.apache.spark.sql.parquet.row.metadata",
+      "value": "{\"type\":\"struct\",\"fields\":[{\"name\":\"a\",\"type\":\"timestamp\",\"nullable\":true,\"metadata\":{}}]}"
+    }
+  ],
+  "created_by": "parquet-mr version 1.13.1 (build db4183109d5b734ec5930d870cdae161e408ddba)",
+  "metadata_length": 359
+}
