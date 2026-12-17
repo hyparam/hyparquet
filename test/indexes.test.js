@@ -6,6 +6,10 @@ import { asyncBufferFromFile } from '../src/node.js'
 import { getSchemaPath } from '../src/schema.js'
 import { fileToJson } from './helpers.js'
 
+/**
+ * @import {SchemaElement} from '../src/types.js'
+ */
+
 describe('readColumnIndex', () => {
   const columnIndexesFiles = fs.readdirSync('test/files').filter(f => f.endsWith('.column_indexes.json'))
   const parquetFiles = columnIndexesFiles.map(f => f.replace(/.column_indexes.json$/i, '.parquet'))
@@ -95,6 +99,25 @@ describe('readColumnIndex', () => {
       { name: 'decimal', type: 'FIXED_LEN_BYTE_ARRAY', type_length: 2, converted_type: 'DECIMAL', precision: 4, scale: 2 }
     ).min_values).toEqual([1.15])
   })
+
+  it('keeps the empty bounds of null pages for DATE and TIMESTAMP columns', () => {
+    const days = new Uint8Array(4)
+    new DataView(days.buffer).setInt32(0, 19723, true)
+    const millis = new Uint8Array(8)
+    new DataView(millis.buffer).setBigInt64(0, 1704067200000n, true)
+    /** @type {[Uint8Array, SchemaElement][]} */
+    const cases = [
+      [days, { name: 'date', type: 'INT32', converted_type: 'DATE', logical_type: { type: 'DATE' } }],
+      [millis, { name: 'ts', type: 'INT64', converted_type: 'TIMESTAMP_MILLIS' }],
+      [millis, { name: 'ts', type: 'INT64', logical_type: { type: 'TIMESTAMP', isAdjustedToUTC: true, unit: 'MILLIS' } }],
+    ]
+    for (const [value, element] of cases) {
+      const index = readColumnIndex({ view: new DataView(nullPageColumnIndexBuffer(value)), offset: 0 }, element)
+      expect(index.null_pages).toEqual([true, false])
+      expect(index.min_values).toEqual([new Uint8Array(0), new Date('2024-01-01')])
+      expect(index.max_values).toEqual([new Uint8Array(0), new Date('2024-01-01')])
+    }
+  })
 })
 
 describe('readOffsetIndex', () => {
@@ -147,6 +170,24 @@ function columnIndexBuffer(value) {
     0x19, 0x12, 0, // field 1: list<bool> null_pages = [false]
     0x19, 0x18, ...length, ...value, // field 2: list<binary> min_values
     0x19, 0x18, ...length, ...value, // field 3: list<binary> max_values
+    0x15, 0, // field 4: boundary_order = UNORDERED
+    0, // struct stop
+  ])
+  return bytes.buffer
+}
+
+/**
+ * Make a compact-protocol ColumnIndex with a null page, which has empty min
+ * and max, followed by a page whose min and max are the supplied value.
+ *
+ * @param {Uint8Array} value shorter than 128 bytes
+ * @returns {ArrayBuffer}
+ */
+function nullPageColumnIndexBuffer(value) {
+  const bytes = Uint8Array.from([
+    0x19, 0x22, 1, 0, // field 1: list<bool> null_pages = [true, false]
+    0x19, 0x28, 0, value.length, ...value, // field 2: list<binary> min_values
+    0x19, 0x28, 0, value.length, ...value, // field 3: list<binary> max_values
     0x15, 0, // field 4: boundary_order = UNORDERED
     0, // struct stop
   ])
