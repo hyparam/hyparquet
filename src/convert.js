@@ -149,7 +149,8 @@ export function convert(data, columnDecoder) {
   if (ltype?.type === 'GEOGRAPHY') {
     return data.map(v => parsers.geographyFromBytes(v))
   }
-  if (ltype?.type === 'UUID') {
+  // UUID only applies to FIXED_LEN_BYTE_ARRAY(16); ignore it on other types
+  if (ltype?.type === 'UUID' && type === 'FIXED_LEN_BYTE_ARRAY') {
     return data.map(v => parsers.uuidFromBytes(v))
   }
   if (ctype === 'UTF8' || ltype?.type === 'STRING' || utf8 && type === 'BYTE_ARRAY') {
