@@ -1,4 +1,6 @@
+import fs from 'fs'
 import { describe, expect, it, vi } from 'vitest'
+import { parquetMetadataAsync } from '../src/metadata.js'
 import { asyncBufferFromUrl, byteLengthFromUrl, cachedAsyncBuffer, concat, equals, flatten, toJson } from '../src/utils.js'
 
 describe('toJson', () => {
@@ -382,6 +384,144 @@ describe('asyncBufferFromUrl', () => {
       await buffer.slice(0, 100)
       await buffer.slice(550, 600)
 
+      expect(fetch).toBeCalledTimes(1)
+    })
+  })
+
+  describe('with suffixRange', () => {
+    const bytes = new Uint8Array(3000).map((_, i) => i % 251)
+
+    it('gets the byte length and last bytes in one request', async () => {
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        status: 206,
+        body: {},
+        headers: new Map([['Content-Range', 'bytes 0-2999/3000']]),
+        arrayBuffer: () => Promise.resolve(bytes.buffer.slice(0)),
+      })
+
+      const buffer = await asyncBufferFromUrl({ url: 'https://example.com', suffixRange: true })
+      expect(buffer.byteLength).toBe(3000)
+      expect(fetch).toHaveBeenCalledWith('https://example.com', {
+        headers: new Headers({ Range: 'bytes=-524288' }),
+      })
+
+      expect(new Uint8Array(await buffer.slice(2990, 3000))).toEqual(bytes.slice(2990, 3000))
+      expect(new Uint8Array(await buffer.slice(100))).toEqual(bytes.slice(100))
+      expect(fetch).toBeCalledTimes(1)
+    })
+
+    it('fetches bytes before the last bytes with range requests', async () => {
+      global.fetch = vi.fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 206,
+          body: {},
+          headers: new Map([['Content-Range', 'bytes 2000-2999/3000']]),
+          arrayBuffer: () => Promise.resolve(bytes.buffer.slice(2000)),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 206,
+          body: {},
+          arrayBuffer: () => Promise.resolve(bytes.buffer.slice(0, 100)),
+        })
+
+      const buffer = await asyncBufferFromUrl({ url: 'https://example.com', suffixRange: true })
+      expect(buffer.byteLength).toBe(3000)
+      expect(new Uint8Array(await buffer.slice(2500, 2600))).toEqual(bytes.slice(2500, 2600))
+      expect(fetch).toBeCalledTimes(1)
+
+      await buffer.slice(0, 100)
+      expect(fetch).toHaveBeenLastCalledWith('https://example.com', {
+        headers: new Headers({ Range: 'bytes=0-99' }),
+      })
+    })
+
+    it('only reads the bytes the server sent from memory', async () => {
+      global.fetch = vi.fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 206,
+          body: {},
+          headers: new Map([['Content-Range', 'bytes 2000-2499/3000']]),
+          arrayBuffer: () => Promise.resolve(bytes.buffer.slice(2000, 2500)),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 206,
+          body: {},
+          arrayBuffer: () => Promise.resolve(bytes.buffer.slice(2900, 3000)),
+        })
+
+      const buffer = await asyncBufferFromUrl({ url: 'https://example.com', suffixRange: true })
+      expect(new Uint8Array(await buffer.slice(2400, 2500))).toEqual(bytes.slice(2400, 2500))
+      expect(fetch).toBeCalledTimes(1)
+
+      await buffer.slice(2900, 3000)
+      expect(fetch).toHaveBeenLastCalledWith('https://example.com', {
+        headers: new Headers({ Range: 'bytes=2900-2999' }),
+      })
+    })
+
+    it('uses the whole file if range requests are unsupported', async () => {
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        body: {},
+        arrayBuffer: () => Promise.resolve(bytes.buffer.slice(0)),
+      })
+
+      const buffer = await asyncBufferFromUrl({ url: 'https://example.com', suffixRange: true })
+      expect(buffer.byteLength).toBe(3000)
+      expect(new Uint8Array(await buffer.slice(0, 10))).toEqual(bytes.slice(0, 10))
+      expect(fetch).toBeCalledTimes(1)
+    })
+
+    it('falls back to HEAD for an empty file', async () => {
+      global.fetch = vi.fn()
+        .mockResolvedValueOnce({ ok: false, status: 416 })
+        .mockResolvedValueOnce({ ok: true, headers: new Map([['Content-Length', '0']]) })
+
+      const buffer = await asyncBufferFromUrl({ url: 'https://example.com', suffixRange: true })
+      expect(buffer.byteLength).toBe(0)
+      expect(fetch).toHaveBeenLastCalledWith('https://example.com', { method: 'HEAD' })
+    })
+
+    it('is not used if byteLength is given', async () => {
+      global.fetch = vi.fn()
+      const buffer = await asyncBufferFromUrl({ url: 'https://example.com', byteLength: 3000, suffixRange: true })
+      expect(buffer.byteLength).toBe(3000)
+      expect(fetch).not.toHaveBeenCalled()
+    })
+
+    it('throws an error if the request fails', async () => {
+      global.fetch = vi.fn().mockResolvedValueOnce({ ok: false, status: 403 })
+      await expect(asyncBufferFromUrl({ url: 'https://example.com', suffixRange: true }))
+        .rejects.toThrow('fetch failed 403')
+    })
+
+    it('reads parquet metadata in one request', async () => {
+      const file = fs.readFileSync('test/files/alpha.parquet')
+      /**
+       * @param {string | URL | Request} _url
+       * @param {RequestInit} [init]
+       * @returns {Promise<Response>}
+       */
+      function serve(_url, init) {
+        const range = new Headers(init?.headers).get('Range') ?? ''
+        const suffix = Number(range.match(/bytes=-(\d+)/)?.[1])
+        const start = Math.max(0, file.length - suffix)
+        return Promise.resolve(new Response(file.subarray(start), {
+          status: 206,
+          headers: { 'Content-Range': `bytes ${start}-${file.length - 1}/${file.length}` },
+        }))
+      }
+      const fetch = vi.fn(serve)
+
+      const buffer = await asyncBufferFromUrl({ url: 'https://example.com', suffixRange: true, fetch })
+      const metadata = await parquetMetadataAsync(buffer)
+      expect(metadata.num_rows).toBe(676n)
       expect(fetch).toBeCalledTimes(1)
     })
   })
