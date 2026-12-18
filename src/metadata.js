@@ -326,6 +326,8 @@ export function convertMetadata(value, schema, parsers) {
   if (value === undefined) return value
   if (type === 'BOOLEAN') return value[0] === 1
   if (type === 'BYTE_ARRAY') return parsers.stringFromBytes(value)
+  // column indexes store empty min/max bytes for pages that are all null
+  if (!value.byteLength) return value
   const view = new DataView(value.buffer, value.byteOffset, value.byteLength)
   if (type === 'FLOAT' && view.byteLength === 4) return view.getFloat32(0, true)
   if (type === 'DOUBLE' && view.byteLength === 8) return view.getFloat64(0, true)
