@@ -261,7 +261,29 @@ describe('canSkipRowGroup', () => {
   it('handles min/max fallback to legacy fields', () => {
     /** @type {any} */
     const rowGroup = { columns: [{ meta_data: { statistics: { min: 10, max: 20 } } }] }
-    expect(canSkipRowGroup({ filter: { x: { $gt: 25 } }, rowGroup, physicalColumns: ['x'] })).toBe(true)
+    /** @type {Record<string, SchemaElement>} */
+    const schemaElements = { x: { name: 'x', type: 'INT32' } }
+    expect(canSkipRowGroup({ filter: { x: { $gt: 25 } }, rowGroup, physicalColumns: ['x'], schemaElements })).toBe(true)
+  })
+
+  it('ignores legacy min/max unless the column sort order is signed', () => {
+    // bounds as written by signed comparison, each excluding a value that the column holds
+    /** @type {[SchemaElement | undefined, any, any, any][]} */
+    const cases = [
+      [{ name: 'x', type: 'BYTE_ARRAY', converted_type: 'UTF8' }, 'é', 'z', 'a'],
+      [{ name: 'x', type: 'BYTE_ARRAY' }, 'é', 'z', 'a'],
+      [{ name: 'x', type: 'INT32', converted_type: 'UINT_32' }, 2147483653, 1, 0],
+      [{ name: 'x', type: 'INT64', logical_type: { type: 'INTEGER', bitWidth: 64, isSigned: false } }, 9223372036854775808n, 1n, 0n],
+      [{ name: 'x', type: 'FIXED_LEN_BYTE_ARRAY', type_length: 2, converted_type: 'DECIMAL' }, 128, 127, 127],
+      [{ name: 'x', type: 'INT96' }, 10, 20, 25],
+      [undefined, 10, 20, 25],
+    ]
+    for (const [element, min, max, value] of cases) {
+      /** @type {any} */
+      const rowGroup = { columns: [{ meta_data: { statistics: { min, max } } }] }
+      const schemaElements = element && { x: element }
+      expect(canSkipRowGroup({ filter: { x: { $eq: value } }, rowGroup, physicalColumns: ['x'], schemaElements })).toBe(false)
+    }
   })
 
   it('continues when min or max undefined', () => {
