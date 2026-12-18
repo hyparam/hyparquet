@@ -1,5 +1,10 @@
 {
   "created_by": "parquet-cpp version 1.5.1-SNAPSHOT",
+  "column_orders": [
+    "TYPE_ORDER",
+    "TYPE_ORDER",
+    "TYPE_ORDER"
+  ],
   "metadata_length": 330,
   "num_rows": 4,
   "row_groups": [

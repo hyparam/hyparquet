@@ -1,5 +1,5 @@
 import { bloomEligibleColumns, readBloomFilter } from './bloom.js'
-import { canSkipRowGroup, filterPageRanges, pathsNeededForFilter } from './filter.js'
+import { canSkipRowGroup, filterPageRanges, hasTypeOrder, pathsNeededForFilter } from './filter.js'
 import { readColumnIndex, readOffsetIndex } from './indexes.js'
 import { parquetSchema } from './metadata.js'
 import { getPhysicalColumns, getTreePath } from './schema.js'
@@ -71,6 +71,7 @@ export function parquetPlanGroups({ metadata, rowStart = 0, rowEnd = Infinity, c
       strict: filterStrict,
       bloomFilters: bloomFiltersByGroup?.[groupIndex],
       schemaElements: elementsByPath,
+      columnOrders: metadata.column_orders,
     })) {
       const selectStart = Math.max(rowStart - groupStart, 0)
       const selectEnd = Math.min(rowEnd - groupStart, groupRows)
@@ -273,7 +274,7 @@ export async function prefetchBloomFilters({ file, metadata, filter, filterStric
     const overlaps = groupRows > 0 && groupEnd > rowStart && groupStart < rowEnd
     groupStart = groupEnd
     if (!overlaps) return
-    if (canSkipRowGroup({ rowGroup, physicalColumns, filter, strict: filterStrict })) return
+    if (canSkipRowGroup({ rowGroup, physicalColumns, filter, strict: filterStrict, columnOrders: metadata.column_orders })) return
     for (const colName of eligibleCols) {
       const columnIdx = physicalColumns.indexOf(colName)
       if (columnIdx === -1) continue
@@ -351,7 +352,7 @@ export async function prefetchPageIndexes({ file, metadata, filter, filterStrict
     const overlaps = groupRows > 0 && groupEnd > rowStart && groupStart < rowEnd
     groupStart = groupEnd
     if (!overlaps) return
-    if (canSkipRowGroup({ rowGroup, physicalColumns, filter, strict: filterStrict, bloomFilters: bloomFiltersByGroup?.[rgIdx], schemaElements: elementsByPath })) return
+    if (canSkipRowGroup({ rowGroup, physicalColumns, filter, strict: filterStrict, bloomFilters: bloomFiltersByGroup?.[rgIdx], schemaElements: elementsByPath, columnOrders: metadata.column_orders })) return
 
     /** @type {Record<string, ColumnPageStats>} */
     const columnPages = {}
@@ -361,6 +362,8 @@ export async function prefetchPageIndexes({ file, metadata, filter, filterStrict
     for (const columnName of filterColumns) {
       const columnIdx = physicalColumns.indexOf(columnName)
       if (columnIdx === -1) continue
+      // page bounds under an unsupported column order can't be used for pruning
+      if (!hasTypeOrder(metadata.column_orders, columnIdx)) continue
       const chunk = rowGroup.columns[columnIdx]
       const meta = chunk?.meta_data
       if (!meta) continue

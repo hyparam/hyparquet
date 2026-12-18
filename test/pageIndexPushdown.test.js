@@ -6,7 +6,7 @@ import { asyncBufferFromFile } from '../src/node.js'
 import { parquetPlan, prefetchPageIndexes } from '../src/plan.js'
 
 /**
- * @import {AsyncBuffer, ColumnPageStats, ParquetQueryFilter} from '../src/types.js'
+ * @import {AsyncBuffer, ColumnPageStats, FileMetaData, ParquetQueryFilter} from '../src/types.js'
  */
 
 /**
@@ -45,6 +45,22 @@ function countingBuffer(file) {
  */
 describe('page index pushdown against test/files/page_index.parquet', () => {
   const path = 'test/files/page_index.parquet'
+
+  it('ignores statistics and page bounds under an unsupported column order', async () => {
+    const file = await asyncBufferFromFile(path)
+    const metadata = await parquetMetadataAsync(file)
+    // bounds that exclude every row, under an order the reader does not know
+    for (const rowGroup of metadata.row_groups) {
+      const stats = rowGroup.columns[0].meta_data?.statistics
+      if (stats) Object.assign(stats, { min_value: 5000, max_value: 6000 })
+    }
+    /** @type {FileMetaData} */
+    const unknownOrder = { ...metadata, column_orders: metadata.row_groups[0].columns.map((_, i) => i === 0 ? 'UNKNOWN' : 'TYPE_ORDER') }
+    const filter = { id: { $eq: 7 } }
+    expect(await parquetReadObjects({ file, metadata, filter, usePageIndex: true })).toHaveLength(0)
+    const rows = await parquetReadObjects({ file, metadata: unknownOrder, filter, usePageIndex: true })
+    expect(rows.map(row => row.id)).toEqual([7])
+  })
 
   it('fixture has column indexes and multiple pages per row group', async () => {
     const file = await asyncBufferFromFile(path)
