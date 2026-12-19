@@ -41,7 +41,7 @@ export function deltaBinaryUnpack(reader, count, output) {
         if (bitWidth <= 32) {
           // Keep narrow residuals in the current 32-bit word, loading the
           // next word only when a residual starts in or spans it.
-          const mask = 0xffffffff >>> (32 - bitWidth)
+          const mask = 0xffffffff >>> 32 - bitWidth
           let word = 0
           const end = reader.offset + valuesPerMiniblock * bitWidth / 8
           while (miniblockCount && outputIndex < count) {
@@ -53,7 +53,7 @@ export function deltaBinaryUnpack(reader, count, output) {
               reader.offset += 4
               if (bitpackPos) {
                 word = reader.view.getUint32(reader.offset, true)
-                bits |= word << (bitWidth - bitpackPos)
+                bits |= word << bitWidth - bitpackPos
               }
             }
             value += minDelta + BigInt((bits & mask) >>> 0)
