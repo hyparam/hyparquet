@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "schema": [
+    {
+      "name": "msg",
+      "num_children": 1
+    },
+    {
+      "type": "INT32",
+      "type_length": 16,
+      "repetition_type": "REQUIRED",
+      "name": "int32_uuid",
+      "logical_type": {
+        "type": "UUID"
+      }
+    }
+  ],
+  "num_rows": 10,
+  "row_groups": [
+    {
+      "columns": [
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "INT32",
+            "encodings": [
+              "PLAIN",
+              "BIT_PACKED"
+            ],
+            "path_in_schema": [
+              "int32_uuid"
+            ],
+            "codec": "UNCOMPRESSED",
+            "num_values": 10,
+            "total_uncompressed_size": 63,
+            "total_compressed_size": 63,
+            "data_page_offset": 4,
+            "statistics": {
+              "null_count": 0,
+              "max_value": 9,
+              "min_value": 0
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              }
+            ],
+            "size_statistics": {}
+          },
+          "offset_index_offset": 90,
+          "offset_index_length": 10,
+          "column_index_offset": 67,
+          "column_index_length": 23
+        }
+      ],
+      "total_byte_size": 63,
+      "num_rows": 10,
+      "file_offset": 4,
+      "total_compressed_size": 63,
+      "ordinal": 0
+    }
+  ],
+  "key_value_metadata": [
+    {
+      "key": "writer.model.name",
+      "value": "example"
+    }
+  ],
+  "created_by": "parquet-mr version 1.18.0-SNAPSHOT (build f954a72714b9a9c858bea8b016bc189deeb501fc)",
+  "metadata_length": 245
+}
