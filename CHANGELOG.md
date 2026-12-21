@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.35.3]
+ - Ignore deprecated min/max statistics unless the sort order is signed, which could drop matching rows when filtering (#229)
+ - Coalesce column chunk reads in file order (#243)
+ - Decode byte array DECIMAL statistics as numbers (#238)
+ - Ignore the UUID logical type on columns that are not FIXED_LEN_BYTE_ARRAY (#241)
+ - Fix RangeError reading column indexes with null pages (#240)
+
 ## [1.35.2]
  - Read DECIMAL, LIST, MAP, DATE and JSON columns declared only through LogicalType (#235)
  - Ignore JSON min/max statistics when filtering (#237)
