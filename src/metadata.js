@@ -325,13 +325,13 @@ export function convertMetadata(value, schema, parsers) {
   const { type, converted_type, logical_type } = schema
   if (value === undefined) return value
   if (type === 'BOOLEAN') return value[0] === 1
-  if (type === 'BYTE_ARRAY') return parsers.stringFromBytes(value)
+  const decimal = converted_type === 'DECIMAL' || logical_type?.type === 'DECIMAL'
+  if (type === 'BYTE_ARRAY' && !decimal) return parsers.stringFromBytes(value)
   // column indexes store empty min/max bytes for pages that are all null
   if (!value.byteLength) return value
   const view = new DataView(value.buffer, value.byteOffset, value.byteLength)
   if (type === 'FLOAT' && view.byteLength === 4) return view.getFloat32(0, true)
   if (type === 'DOUBLE' && view.byteLength === 8) return view.getFloat64(0, true)
-  const decimal = converted_type === 'DECIMAL' || logical_type?.type === 'DECIMAL'
   if (type === 'INT32' && decimal && view.byteLength === 4) {
     return view.getInt32(0, true) / 10 ** decimalScale(schema)
   }
