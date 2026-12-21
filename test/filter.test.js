@@ -160,6 +160,21 @@ describe('canSkipRowGroup', () => {
     }
   })
 
+  it('keeps DECIMAL bounds that a decimalFromUnscaled parser made', () => {
+    const filter = { x: { $eq: '15.00' } }
+    const rowGroup = makeRowGroup('9.00', '20.00')
+    /** @type {SchemaElement[]} */
+    const elements = [
+      { name: 'x', type: 'BYTE_ARRAY', converted_type: 'DECIMAL', precision: 4, scale: 2 },
+      { name: 'x', type: 'INT32', logical_type: { type: 'DECIMAL', precision: 4, scale: 2 } },
+    ]
+    for (const element of elements) {
+      expect(canSkipRowGroup({ filter, rowGroup, physicalColumns: ['x'], schemaElements: { x: element } })).toBe(false)
+      const x = { element, pageStarts: [0], minValues: ['9.00'], maxValues: ['20.00'], nullPages: [false] }
+      expect(filterPageRanges(filter, { x }, 1)).toEqual([[0, 1]])
+    }
+  })
+
   it('returns false when no filter or column not found', () => {
     expect(canSkipRowGroup({ filter: { unknown: { $gt: 5 } }, rowGroup: makeRowGroup(1, 10), physicalColumns: ['x'] })).toBe(false)
   })

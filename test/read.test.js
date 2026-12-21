@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { parquetMetadataAsync, parquetRead, parquetReadObjects, rowIndex } from '../src/index.js'
 import { asyncBufferFromFile } from '../src/node.js'
-import { countingBuffer } from './helpers.js'
+import { countingBuffer, decimalString } from './helpers.js'
 
 /** @import {ColumnData} from '../src/types.js' */
 
@@ -621,6 +621,15 @@ describe('parquetRead', () => {
     const file = await asyncBufferFromFile('test/files/fixed_length_decimal.parquet')
     const rows = await parquetReadObjects({ file, filter: { value: { $eq: 1 } } })
     expect(rows).toEqual([{ value: 1 }])
+  })
+
+  it('reads DECIMAL columns through decimalFromUnscaled', async () => {
+    const parsers = { decimalFromUnscaled: decimalString }
+    const file = await asyncBufferFromFile('test/files/issue115decimal.parquet')
+    expect(await parquetReadObjects({ file, parsers })).toEqual([{ amount: '-12345.67' }])
+    const bytes = await asyncBufferFromFile('test/files/byte_array_decimal.parquet')
+    const rows = await parquetReadObjects({ file: bytes, parsers, rowEnd: 2 })
+    expect(rows).toEqual([{ value: '1.00' }, { value: '2.00' }])
   })
 
   it('requires compressors for compressed files', async () => {

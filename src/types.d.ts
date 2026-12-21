@@ -15,6 +15,7 @@ export interface ParquetParsers {
   geometryFromBytes(bytes: Uint8Array): any
   geographyFromBytes(bytes: Uint8Array): any
   uuidFromBytes(bytes: Uint8Array): any
+  decimalFromUnscaled?(unscaled: bigint, scale: number): any // DECIMAL from its unscaled integer, instead of a number
 }
 
 /**
