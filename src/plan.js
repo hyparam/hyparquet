@@ -126,8 +126,6 @@ export function parquetPlanGroup({ rowGroup, schemaTree, groupStart, groupRows, 
   /** @type {ChunkPlan[]} */
   const chunks = []
   /** @type {ByteRange[]} */
-  const fetches = []
-  /** @type {ByteRange[]} */
   const indexes = []
   const narrowed = ranges.length > 1 || ranges[0][0] > 0 || ranges[0][1] < groupRows
   for (const chunk of rowGroup.columns) {
@@ -159,24 +157,12 @@ export function parquetPlanGroup({ rowGroup, schemaTree, groupStart, groupRows, 
 
   /** @type {ByteRange[]} */
   const columnRanges = []
-  /** @type {ByteRange | undefined} */
-  let run
   for (const chunk of chunks) {
     if ('pageLocations' in chunk) continue
-    if ('offsetIndex' in chunk) {
-      indexes.push(chunk.offsetIndex)
-    } else if (columns) {
-      columnRanges.push(chunk.range)
-    } else if (run && chunk.range.endByte - run.startByte <= runLimit) {
-      run.endByte = chunk.range.endByte
-    } else {
-      if (run) fetches.push(run)
-      run = { ...chunk.range }
-    }
+    if ('offsetIndex' in chunk) indexes.push(chunk.offsetIndex)
+    else columnRanges.push(chunk.range)
   }
-  if (run) fetches.push(run)
-  // selected chunks are combined in file order, skipping only small gaps
-  fetches.push(...coalesceByteRanges(columnRanges, columnGapLimit, runLimit))
+  const fetches = coalesceByteRanges(columnRanges, columns ? columnGapLimit : Infinity, runLimit)
   const groups = ranges.map(([selectStart, selectEnd]) => ({
     chunks,
     rowGroup,
@@ -447,9 +433,17 @@ export async function prefetchPageIndexes({ file, metadata, filter, filterStrict
  * @returns {ByteRange[]}
  */
 export function coalesceByteRanges(ranges, maxGap = 0, maxSize = Infinity) {
-  const sorted = ranges
-    .map(range => ({ ...range }))
-    .sort((a, b) => a.startByte - b.startByte || a.endByte - b.endByte)
+  /**
+   * @param {ByteRange} a
+   * @param {ByteRange} b
+   * @returns {number}
+   */
+  function compare(a, b) {
+    return a.startByte - b.startByte || a.endByte - b.endByte
+  }
+  const sorted = ranges.some((range, i) => i > 0 && compare(range, ranges[i - 1]) < 0)
+    ? ranges.slice().sort(compare)
+    : ranges
   /** @type {ByteRange[]} */
   const merged = []
   for (const range of sorted) {
@@ -457,7 +451,7 @@ export function coalesceByteRanges(ranges, maxGap = 0, maxSize = Infinity) {
     if (last && range.startByte <= last.endByte + maxGap && Math.max(last.endByte, range.endByte) - last.startByte <= maxSize) {
       last.endByte = Math.max(last.endByte, range.endByte)
     } else {
-      merged.push(range)
+      merged.push({ ...range })
     }
   }
   return merged
