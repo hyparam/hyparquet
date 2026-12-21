@@ -28,21 +28,32 @@ export function decodeVariantColumn(value, parsers = DEFAULT_PARSERS) {
 
   if ('metadata' in value) {
     const metadata = parseVariantMetadata(value.metadata)
-
-    // Decode shredded fields from typed_value
-    const shreddedFields = value.typed_value && decodeTypedValue(value.typed_value, metadata, parsers)
-
-    // Decode binary value (may contain additional fields for partially shredded objects)
-    const binaryValue = value.value && readVariant(makeReader(value.value), metadata, parsers)
-
-    // Merge shredded and binary values for partially shredded objects
-    if (shreddedFields && binaryValue) {
-      return { ...binaryValue, ...shreddedFields }
-    }
-    return shreddedFields ?? binaryValue
+    // A missing top-level variant reads as Variant null
+    return decodeShredded(value.value, value.typed_value, metadata, parsers) ?? null
   }
 
   return value
+}
+
+/**
+ * Combine a shredded `value` and `typed_value` pair into one value.
+ * Returns undefined when both are null, which means the value is missing.
+ *
+ * @param {Uint8Array | null | undefined} value
+ * @param {any} typedValue
+ * @param {VariantMetadata} metadata
+ * @param {ParquetParsers} parsers
+ * @returns {any}
+ */
+function decodeShredded(value, typedValue, metadata, parsers) {
+  const residual = value instanceof Uint8Array ? readVariant(makeReader(value), metadata, parsers) : undefined
+  if (typedValue === null || typedValue === undefined) return residual
+  const typed = decodeTypedValue(typedValue, metadata, parsers)
+  // A partially shredded object keeps its unshredded fields in value
+  if (typed?.constructor === Object && residual?.constructor === Object) {
+    return { ...residual, ...typed }
+  }
+  return typed
 }
 
 /**
@@ -56,24 +67,18 @@ export function decodeVariantColumn(value, parsers = DEFAULT_PARSERS) {
 function decodeTypedValue(typedValue, metadata, parsers) {
   if (typedValue instanceof Date) return typedValue
 
-  // Handle {typed_value, value} wrapper - unwrap and recurse
   if (typedValue && typeof typedValue === 'object' && !Array.isArray(typedValue) && !(typedValue instanceof Uint8Array)) {
-    if ('typed_value' in typedValue && typedValue.typed_value !== null && typedValue.typed_value !== undefined) {
-      return decodeTypedValue(typedValue.typed_value, metadata, parsers)
-    }
-    if ('value' in typedValue && typedValue.value instanceof Uint8Array) {
-      return readVariant(makeReader(typedValue.value), metadata, parsers)
-    }
+    // {value, typed_value} group of a shredded field or array element
     if ('typed_value' in typedValue || 'value' in typedValue) {
-      // both null/missing → field is null
-      return null
+      return decodeShredded(typedValue.value, typedValue.typed_value, metadata, parsers)
     }
-    // Shredded object: each field value gets decoded
+    // Shredded object: each field value gets decoded, and missing fields are left out
     /** @type {Record<string, any>} */
     const result = {}
     for (const [key, field] of Object.entries(typedValue)) {
       if (!metadata.dictionary.includes(key)) continue
-      result[key] = decodeTypedValue(field, metadata, parsers)
+      const decoded = decodeTypedValue(field, metadata, parsers)
+      if (decoded !== undefined) result[key] = decoded
     }
     return result
   }
@@ -83,9 +88,9 @@ function decodeTypedValue(typedValue, metadata, parsers) {
     return readVariant(makeReader(typedValue), metadata, parsers)
   }
 
-  // Arrays
+  // Arrays: a missing element reads as Variant null
   if (Array.isArray(typedValue)) {
-    return typedValue.map(element => decodeTypedValue(element, metadata, parsers))
+    return typedValue.map(element => decodeTypedValue(element, metadata, parsers) ?? null)
   }
 
   return typedValue
