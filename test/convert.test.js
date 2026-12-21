@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_PARSERS, convert, parseDecimal, parseFloat16 } from '../src/convert.js'
+import { decimalString } from './helpers.js'
 
 /**
  * @import {ColumnDecoder, SchemaElement} from '../src/types.js'
@@ -151,6 +152,37 @@ describe('convert function', () => {
     /** @type {SchemaElement} */
     const element = { name, type: 'FIXED_LEN_BYTE_ARRAY', type_length: 129, converted_type: 'DECIMAL', precision: 310, scale: 309 }
     expect(convert([positive, negative], { ...columnDecoder, element })).toEqual([1e-309, -1e-309])
+  })
+
+  // 9876543210.123456789 as a DECIMAL(38,9)
+  const decimal38 = new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0, 0x89, 0x10, 0x87, 0xb8, 0xb0, 0x34, 0x71, 0x15])
+  /** @type {SchemaElement} */
+  const decimal38Element = { name, type: 'FIXED_LEN_BYTE_ARRAY', type_length: 16, converted_type: 'DECIMAL', precision: 38, scale: 9 }
+
+  it('converts DECIMAL(38,9) to the nearest double by default', () => {
+    expect(convert([decimal38], { ...columnDecoder, element: decimal38Element })).toEqual([9876543210.123457])
+  })
+
+  it('converts DECIMAL(38,9) exactly with decimalFromUnscaled', () => {
+    const parsers = { ...DEFAULT_PARSERS, decimalFromUnscaled: decimalString }
+    const negative = decimal38.map(byte => 255 - byte)
+    negative[15] += 1 // two's complement
+    expect(convert([decimal38, negative], { ...columnDecoder, element: decimal38Element, parsers }))
+      .toEqual(['9876543210.123456789', '-9876543210.123456789'])
+  })
+
+  it('passes the unscaled integer of every DECIMAL physical type to decimalFromUnscaled', () => {
+    const parsers = { ...DEFAULT_PARSERS, decimalFromUnscaled: (/** @type {bigint} */ unscaled, /** @type {number} */ scale) => [unscaled, scale] }
+    /** @type {SchemaElement} */
+    const int32 = { name, type: 'INT32', converted_type: 'DECIMAL', precision: 9, scale: 2 }
+    /** @type {SchemaElement} */
+    const int64 = { name, type: 'INT64', logical_type: { type: 'DECIMAL', precision: 18, scale: 9 } }
+    /** @type {SchemaElement} */
+    const byteArray = { name, type: 'BYTE_ARRAY', converted_type: 'DECIMAL', precision: 4, scale: 2 }
+    expect(convert([-115], { ...columnDecoder, element: int32, parsers })).toEqual([[-115n, 2]])
+    expect(convert([9007199254740993n], { ...columnDecoder, element: int64, parsers })).toEqual([[9007199254740993n, 9]])
+    expect(convert([new Uint8Array([255, 141])], { ...columnDecoder, element: byteArray, parsers })).toEqual([[-115n, 2]])
+    expect(convert([decimal38], { ...columnDecoder, element: decimal38Element, parsers })).toEqual([[9876543210123456789n, 9]])
   })
 
   it('converts epoch time to DATE', () => {

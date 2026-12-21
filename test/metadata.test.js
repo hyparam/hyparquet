@@ -4,7 +4,7 @@ import { DEFAULT_PARSERS } from '../src/convert.js'
 import { convertMetadata } from '../src/metadata.js'
 import { parquetMetadata, parquetMetadataAsync, toJson } from '../src/index.js'
 import { asyncBufferFromFile } from '../src/node.js'
-import { fileToJson } from './helpers.js'
+import { decimalString, fileToJson } from './helpers.js'
 
 const files = fs.readdirSync('test/files').filter(f => f.endsWith('.parquet'))
 
@@ -16,6 +16,19 @@ describe('convertMetadata', () => {
     expect(convertMetadata(Uint8Array.of(0x85), {
       name: 'x', type: 'BYTE_ARRAY', converted_type: 'DECIMAL', scale: 2, precision: 4,
     }, DEFAULT_PARSERS)).toBe(-1.23)
+  })
+
+  it('decodes decimal bounds with decimalFromUnscaled', async () => {
+    const parsers = { ...DEFAULT_PARSERS, decimalFromUnscaled: decimalString }
+    expect(convertMetadata(Uint8Array.of(0x85), {
+      name: 'x', type: 'BYTE_ARRAY', converted_type: 'DECIMAL', scale: 2, precision: 4,
+    }, parsers)).toBe('-1.23')
+    expect(convertMetadata(Uint8Array.of(0x85, 0xff, 0xff, 0xff), {
+      name: 'x', type: 'INT32', converted_type: 'DECIMAL', scale: 2, precision: 9,
+    }, parsers)).toBe('-1.23')
+    const arrayBuffer = await (await asyncBufferFromFile('test/files/issue115decimal.parquet')).slice(0)
+    const { statistics } = parquetMetadata(arrayBuffer, { parsers }).row_groups[0].columns[0].meta_data ?? {}
+    expect([statistics?.min_value, statistics?.max_value]).toEqual(['-12345.67', '-12345.67'])
   })
 })
 

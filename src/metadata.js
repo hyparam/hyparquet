@@ -1,5 +1,5 @@
 import { CompressionCodecs, ConvertedTypes, EdgeInterpolationAlgorithms, Encodings, FieldRepetitionTypes, PageTypes, ParquetTypes } from './constants.js'
-import { DEFAULT_PARSERS, decimalScale, parseDecimal, parseFloat16 } from './convert.js'
+import { DEFAULT_PARSERS, decimalScale, parseDecimal, parseFloat16, parseUnscaled } from './convert.js'
 import { getSchemaPath } from './schema.js'
 import { deserializeTCompactProtocol } from './thrift.js'
 import { markGeoColumns } from './geoparquet.js'
@@ -332,6 +332,13 @@ export function convertMetadata(value, schema, parsers) {
   const view = new DataView(value.buffer, value.byteOffset, value.byteLength)
   if (type === 'FLOAT' && view.byteLength === 4) return view.getFloat32(0, true)
   if (type === 'DOUBLE' && view.byteLength === 8) return view.getFloat64(0, true)
+  // an optional parser gets the exact unscaled integer, which a double can't hold past 15 digits
+  if (decimal && parsers.decimalFromUnscaled) {
+    const unscaled = type === 'INT32' && view.byteLength === 4 ? BigInt(view.getInt32(0, true))
+      : type === 'INT64' && view.byteLength === 8 ? view.getBigInt64(0, true)
+        : parseUnscaled(value)
+    return parsers.decimalFromUnscaled(unscaled, decimalScale(schema))
+  }
   if (type === 'INT32' && decimal && view.byteLength === 4) {
     return view.getInt32(0, true) / 10 ** decimalScale(schema)
   }

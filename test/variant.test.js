@@ -4,9 +4,11 @@ import { assembleColumn } from '../src/assemble.js'
 import { DEFAULT_PARSERS } from '../src/convert.js'
 import { parquetReadObjects } from '../src/index.js'
 import { asyncBufferFromFile } from '../src/node.js'
+import { decodeVariantColumn } from '../src/variant.js'
+import { decimalString } from './helpers.js'
 
 /**
- * @import {SchemaTree} from '../src/types.js'
+ * @import {ParquetParsers, SchemaTree} from '../src/types.js'
  */
 
 /** @type {SchemaTree} */
@@ -62,16 +64,17 @@ function decodeFixture(name) {
 /**
  * @param {Uint8Array[]} metadata
  * @param {Uint8Array[]} values
+ * @param {ParquetParsers} [parsers]
  * @returns {any[]} decoded variant values
  */
-function assembleVariants(metadata, values) {
+function assembleVariants(metadata, values, parsers = DEFAULT_PARSERS) {
   // required leaves have no levels
   const levels = { skipped: 0, definitionLevels: new Uint8Array(0), repetitionLevels: new Uint8Array(0) }
   const columns = new Map([
     ['variant.metadata', { ...levels, data: [metadata] }],
     ['variant.value', { ...levels, data: [values] }],
   ])
-  return assembleColumn(variantSchema, columns, DEFAULT_PARSERS, 0, values.length)
+  return assembleColumn(variantSchema, columns, parsers, 0, values.length)
 }
 
 describe('variant decoding', () => {
@@ -180,6 +183,33 @@ describe('variant binary encoding', () => {
 
     expect(assembleVariants([metadata, metadata, metadata], [decimal4, decimal8, decimal16]))
       .toEqual([0.3, 1.5, 1.15])
+  })
+
+  it('decodes a DECIMAL16 exactly with decimalFromUnscaled', () => {
+    const metadata = Uint8Array.from([0x11, 0x00, 0x00])
+    const decimal16 = new Uint8Array(18)
+    // 9876543210.123456789: unscaled 9876543210123456789, scale 9
+    decimal16.set([0x28, 0x09, 0x15, 0x71, 0x34, 0xb0, 0xb8, 0x87, 0x10, 0x89])
+
+    expect(assembleVariants([metadata], [decimal16])).toEqual([9876543210.123457])
+    expect(assembleVariants([metadata], [decimal16], { ...DEFAULT_PARSERS, decimalFromUnscaled: decimalString }))
+      .toEqual(['9876543210.123456789'])
+  })
+
+  it('keeps an object a parser made as the shredded value', () => {
+    class Decimal {
+      /**
+       * @param {bigint} unscaled
+       * @param {number} scale
+       */
+      constructor(unscaled, scale) {
+        this.unscaled = unscaled
+        this.scale = scale
+      }
+    }
+    const metadata = Uint8Array.from([0x11, 0x00, 0x00])
+    const typed_value = new Decimal(9876543210123456789n, 9)
+    expect(decodeVariantColumn({ metadata, value: null, typed_value })).toBe(typed_value)
   })
 })
 
