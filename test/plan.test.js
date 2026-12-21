@@ -187,6 +187,16 @@ describe('parquetPlan', () => {
     expect(plan.fetches).toEqual([{ startByte: 4, endByte: 14772 }])
   })
 
+  it('joins all column chunks in file order when they are stored out of schema order', async () => {
+    const file = await asyncBufferFromFile('test/files/offset_indexed.parquet')
+    const metadata = await parquetMetadataAsync(file)
+    // store content before id in the file, keeping schema order
+    let reordered = moveColumnChunk(metadata, 1, 4)
+    reordered = moveColumnChunk(reordered, 0, 14338)
+    const plan = parquetPlan({ file, metadata: reordered, rowEnd: 100 })
+    expect(plan.fetches).toEqual([{ startByte: 4, endByte: 14772 }])
+  })
+
   it('does not combine selected column chunks across row groups', async () => {
     const file = await asyncBufferFromFile('test/files/offset_indexed.parquet')
     const metadata = await parquetMetadataAsync(file)
