@@ -433,17 +433,7 @@ export async function prefetchPageIndexes({ file, metadata, filter, filterStrict
  * @returns {ByteRange[]}
  */
 export function coalesceByteRanges(ranges, maxGap = 0, maxSize = Infinity) {
-  /**
-   * @param {ByteRange} a
-   * @param {ByteRange} b
-   * @returns {number}
-   */
-  function compare(a, b) {
-    return a.startByte - b.startByte || a.endByte - b.endByte
-  }
-  const sorted = ranges.some((range, i) => i > 0 && compare(range, ranges[i - 1]) < 0)
-    ? ranges.slice().sort(compare)
-    : ranges
+  const sorted = ranges.slice().sort((a, b) => a.startByte - b.startByte || a.endByte - b.endByte)
   /** @type {ByteRange[]} */
   const merged = []
   for (const range of sorted) {
