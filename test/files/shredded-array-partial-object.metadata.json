@@ -1,0 +1,517 @@
+{
+  "version": 1,
+  "schema": [
+    {
+      "name": "table",
+      "num_children": 2
+    },
+    {
+      "type": "INT32",
+      "repetition_type": "REQUIRED",
+      "name": "id",
+      "field_id": 1
+    },
+    {
+      "repetition_type": "OPTIONAL",
+      "name": "var",
+      "num_children": 3,
+      "field_id": 2,
+      "logical_type": {
+        "type": "VARIANT",
+        "specification_version": 1
+      }
+    },
+    {
+      "type": "BYTE_ARRAY",
+      "repetition_type": "REQUIRED",
+      "name": "metadata"
+    },
+    {
+      "type": "BYTE_ARRAY",
+      "repetition_type": "OPTIONAL",
+      "name": "value"
+    },
+    {
+      "repetition_type": "OPTIONAL",
+      "name": "typed_value",
+      "num_children": 1,
+      "converted_type": "LIST",
+      "logical_type": {
+        "type": "LIST"
+      }
+    },
+    {
+      "repetition_type": "REPEATED",
+      "name": "list",
+      "num_children": 1
+    },
+    {
+      "repetition_type": "REQUIRED",
+      "name": "element",
+      "num_children": 2
+    },
+    {
+      "type": "BYTE_ARRAY",
+      "repetition_type": "OPTIONAL",
+      "name": "value"
+    },
+    {
+      "repetition_type": "OPTIONAL",
+      "name": "typed_value",
+      "num_children": 2
+    },
+    {
+      "repetition_type": "REQUIRED",
+      "name": "a",
+      "num_children": 2
+    },
+    {
+      "type": "BYTE_ARRAY",
+      "repetition_type": "OPTIONAL",
+      "name": "value"
+    },
+    {
+      "type": "INT32",
+      "repetition_type": "OPTIONAL",
+      "name": "typed_value"
+    },
+    {
+      "repetition_type": "REQUIRED",
+      "name": "b",
+      "num_children": 2
+    },
+    {
+      "type": "BYTE_ARRAY",
+      "repetition_type": "OPTIONAL",
+      "name": "value"
+    },
+    {
+      "type": "BYTE_ARRAY",
+      "repetition_type": "OPTIONAL",
+      "name": "typed_value",
+      "converted_type": "UTF8",
+      "logical_type": {
+        "type": "STRING"
+      }
+    }
+  ],
+  "num_rows": 2,
+  "row_groups": [
+    {
+      "columns": [
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "INT32",
+            "encodings": [
+              "PLAIN",
+              "BIT_PACKED"
+            ],
+            "path_in_schema": [
+              "id"
+            ],
+            "codec": "UNCOMPRESSED",
+            "num_values": 2,
+            "total_uncompressed_size": 30,
+            "total_compressed_size": 30,
+            "data_page_offset": 4,
+            "statistics": {
+              "max": 2,
+              "min": 1,
+              "null_count": 0,
+              "max_value": 2,
+              "min_value": 1
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              }
+            ],
+            "size_statistics": {}
+          },
+          "offset_index_offset": 655,
+          "offset_index_length": 10,
+          "column_index_offset": 398,
+          "column_index_length": 23
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "BYTE_ARRAY",
+            "encodings": [
+              "PLAIN_DICTIONARY",
+              "RLE",
+              "BIT_PACKED"
+            ],
+            "path_in_schema": [
+              "var",
+              "metadata"
+            ],
+            "codec": "UNCOMPRESSED",
+            "num_values": 2,
+            "total_uncompressed_size": 67,
+            "total_compressed_size": 67,
+            "data_page_offset": 70,
+            "dictionary_page_offset": 34,
+            "statistics": {
+              "max": "\u0011\u0005\u0000\u0001\u0002\u0003\u0004\u0005abcde",
+              "min": "\u0011\u0005\u0000\u0001\u0002\u0003\u0004\u0005abcde",
+              "null_count": 0,
+              "max_value": "\u0011\u0005\u0000\u0001\u0002\u0003\u0004\u0005abcde",
+              "min_value": "\u0011\u0005\u0000\u0001\u0002\u0003\u0004\u0005abcde"
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DICTIONARY_PAGE",
+                "encoding": "PLAIN_DICTIONARY",
+                "count": 1
+              },
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "PLAIN_DICTIONARY",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "unencoded_byte_array_data_bytes": 26
+            }
+          },
+          "offset_index_offset": 665,
+          "offset_index_length": 14,
+          "column_index_offset": 421,
+          "column_index_length": 41
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "BYTE_ARRAY",
+            "encodings": [
+              "PLAIN",
+              "RLE",
+              "BIT_PACKED"
+            ],
+            "path_in_schema": [
+              "var",
+              "value"
+            ],
+            "codec": "UNCOMPRESSED",
+            "num_values": 2,
+            "total_uncompressed_size": 30,
+            "total_compressed_size": 30,
+            "data_page_offset": 101,
+            "statistics": {
+              "null_count": 2
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "unencoded_byte_array_data_bytes": 0,
+              "definition_level_histogram": [
+                0,
+                2,
+                0
+              ]
+            }
+          },
+          "offset_index_offset": 679,
+          "offset_index_length": 14,
+          "column_index_offset": 462,
+          "column_index_length": 20
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "BYTE_ARRAY",
+            "encodings": [
+              "PLAIN",
+              "RLE"
+            ],
+            "path_in_schema": [
+              "var",
+              "typed_value",
+              "list",
+              "element",
+              "value"
+            ],
+            "codec": "UNCOMPRESSED",
+            "num_values": 4,
+            "total_uncompressed_size": 64,
+            "total_compressed_size": 64,
+            "data_page_offset": 131,
+            "statistics": {
+              "null_count": 2,
+              "max_value": "\u0002\u0001\u0003\u0000\u0005,(M\u0000\u0000",
+              "min_value": "\u0002\u0001\u0002\u0000\u0004\rstr"
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "unencoded_byte_array_data_bytes": 19,
+              "repetition_level_histogram": [
+                2,
+                2
+              ],
+              "definition_level_histogram": [
+                0,
+                0,
+                0,
+                2,
+                2
+              ]
+            }
+          },
+          "offset_index_offset": 693,
+          "offset_index_length": 15,
+          "column_index_offset": 482,
+          "column_index_length": 45
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "BYTE_ARRAY",
+            "encodings": [
+              "PLAIN",
+              "RLE"
+            ],
+            "path_in_schema": [
+              "var",
+              "typed_value",
+              "list",
+              "element",
+              "typed_value",
+              "a",
+              "value"
+            ],
+            "codec": "UNCOMPRESSED",
+            "num_values": 4,
+            "total_uncompressed_size": 37,
+            "total_compressed_size": 37,
+            "data_page_offset": 195,
+            "statistics": {
+              "null_count": 4
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "unencoded_byte_array_data_bytes": 0,
+              "repetition_level_histogram": [
+                2,
+                2
+              ],
+              "definition_level_histogram": [
+                0,
+                0,
+                0,
+                0,
+                4,
+                0
+              ]
+            }
+          },
+          "offset_index_offset": 708,
+          "offset_index_length": 14,
+          "column_index_offset": 527,
+          "column_index_length": 27
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "INT32",
+            "encodings": [
+              "PLAIN",
+              "RLE"
+            ],
+            "path_in_schema": [
+              "var",
+              "typed_value",
+              "list",
+              "element",
+              "typed_value",
+              "a",
+              "typed_value"
+            ],
+            "codec": "UNCOMPRESSED",
+            "num_values": 4,
+            "total_uncompressed_size": 53,
+            "total_compressed_size": 53,
+            "data_page_offset": 232,
+            "statistics": {
+              "max": 4,
+              "min": 1,
+              "null_count": 0,
+              "max_value": 4,
+              "min_value": 1
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "repetition_level_histogram": [
+                2,
+                2
+              ],
+              "definition_level_histogram": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                4
+              ]
+            }
+          },
+          "offset_index_offset": 722,
+          "offset_index_length": 11,
+          "column_index_offset": 554,
+          "column_index_length": 35
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "BYTE_ARRAY",
+            "encodings": [
+              "PLAIN",
+              "RLE"
+            ],
+            "path_in_schema": [
+              "var",
+              "typed_value",
+              "list",
+              "element",
+              "typed_value",
+              "b",
+              "value"
+            ],
+            "codec": "UNCOMPRESSED",
+            "num_values": 4,
+            "total_uncompressed_size": 37,
+            "total_compressed_size": 37,
+            "data_page_offset": 285,
+            "statistics": {
+              "null_count": 4
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "unencoded_byte_array_data_bytes": 0,
+              "repetition_level_histogram": [
+                2,
+                2
+              ],
+              "definition_level_histogram": [
+                0,
+                0,
+                0,
+                0,
+                4,
+                0
+              ]
+            }
+          },
+          "offset_index_offset": 733,
+          "offset_index_length": 14,
+          "column_index_offset": 589,
+          "column_index_length": 27
+        },
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "BYTE_ARRAY",
+            "encodings": [
+              "PLAIN",
+              "RLE"
+            ],
+            "path_in_schema": [
+              "var",
+              "typed_value",
+              "list",
+              "element",
+              "typed_value",
+              "b",
+              "typed_value"
+            ],
+            "codec": "UNCOMPRESSED",
+            "num_values": 4,
+            "total_uncompressed_size": 76,
+            "total_compressed_size": 76,
+            "data_page_offset": 322,
+            "statistics": {
+              "null_count": 0,
+              "max_value": "horror",
+              "min_value": "action"
+            },
+            "encoding_stats": [
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "PLAIN",
+                "count": 1
+              }
+            ],
+            "size_statistics": {
+              "unencoded_byte_array_data_bytes": 23,
+              "repetition_level_histogram": [
+                2,
+                2
+              ],
+              "definition_level_histogram": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                4
+              ]
+            }
+          },
+          "offset_index_offset": 747,
+          "offset_index_length": 15,
+          "column_index_offset": 616,
+          "column_index_length": 39
+        }
+      ],
+      "total_byte_size": 394,
+      "num_rows": 2,
+      "file_offset": 4,
+      "total_compressed_size": 394,
+      "ordinal": 0
+    }
+  ],
+  "key_value_metadata": [
+    {
+      "key": "parquet.avro.schema",
+      "value": "{\"type\":\"record\",\"name\":\"table\",\"fields\":[{\"name\":\"id\",\"type\":\"int\"},{\"name\":\"var\",\"type\":[\"null\",{\"type\":\"record\",\"name\":\"var\",\"fields\":[{\"name\":\"metadata\",\"type\":\"bytes\"},{\"name\":\"value\",\"type\":[\"null\",\"bytes\"],\"default\":null},{\"name\":\"typed_value\",\"type\":[\"null\",{\"type\":\"array\",\"items\":{\"type\":\"record\",\"name\":\"element\",\"fields\":[{\"name\":\"value\",\"type\":[\"null\",\"bytes\"],\"default\":null},{\"name\":\"typed_value\",\"type\":[\"null\",{\"type\":\"record\",\"name\":\"typed_value\",\"fields\":[{\"name\":\"a\",\"type\":{\"type\":\"record\",\"name\":\"a\",\"fields\":[{\"name\":\"value\",\"type\":[\"null\",\"bytes\"],\"default\":null},{\"name\":\"typed_value\",\"type\":[\"null\",\"int\"],\"default\":null}]}},{\"name\":\"b\",\"type\":{\"type\":\"record\",\"name\":\"b\",\"fields\":[{\"name\":\"value\",\"type\":[\"null\",\"bytes\"],\"default\":null},{\"name\":\"typed_value\",\"type\":[\"null\",\"string\"],\"default\":null}]}}]}],\"default\":null}]}}],\"default\":null}]}],\"default\":null}]}"
+    },
+    {
+      "key": "writer.model.name",
+      "value": "avro"
+    }
+  ],
+  "created_by": "parquet-mr version 1.16.0-SNAPSHOT (build ee34713e4d906d61f95d2b09145945638b2e2296)",
+  "metadata_length": 2206
+}
