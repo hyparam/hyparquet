@@ -78,9 +78,9 @@ function decodeTypedValue(typedValue, metadata, parsers) {
     return result
   }
 
-  // Uint8Array: decode as binary variant
+  // Uint8Array: a shredded BINARY value, the bytes themselves (variant-encoded bytes only come in `value`)
   if (typedValue instanceof Uint8Array) {
-    return readVariant(makeReader(typedValue), metadata, parsers)
+    return typedValue
   }
 
   // Arrays

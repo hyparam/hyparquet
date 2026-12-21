@@ -274,4 +274,21 @@ describe('shredded variant', () => {
       { v: { d: new Date('2024-01-15T10:30:00.000Z'), event_type: 'timeout' } },
     ])
   })
+
+  it('reads shredded decimal16 variant', async () => {
+    // case-028 and case-029: testShreddedVariantPrimitives
+    // typed_value is BYTE_ARRAY DECIMAL(38,9), read as the nearest double
+    const positive = await parquetReadObjects({ file: await asyncBufferFromFile('test/files/shredded-decimal16.parquet') })
+    expect(positive).toEqual([{ id: 1, var: 9876543210.123457 }])
+    const negative = await parquetReadObjects({ file: await asyncBufferFromFile('test/files/shredded-decimal16-negative.parquet') })
+    expect(negative).toEqual([{ id: 1, var: -9876543210.123457 }])
+  })
+
+  it('reads shredded binary variant', async () => {
+    // case-030: testShreddedVariantPrimitives
+    // typed_value is BYTE_ARRAY holding the binary value itself
+    const file = await asyncBufferFromFile('test/files/shredded-binary.parquet')
+    const rows = await parquetReadObjects({ file })
+    expect(rows).toEqual([{ id: 1, var: Uint8Array.of(0x0a, 0x0b, 0x0c, 0x0d) }])
+  })
 })
