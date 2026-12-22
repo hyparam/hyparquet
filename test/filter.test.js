@@ -160,6 +160,23 @@ describe('canSkipRowGroup', () => {
     }
   })
 
+  it('ignores statistics under an unrecognized logical type', () => {
+    // bounds written in a sort order this reader does not know (here |x|)
+    const rowGroup = makeRowGroup(1, 10)
+    /** @type {any} */
+    const unknownType = { field_50: {} }
+    /** @type {SchemaElement} */
+    const element = { name: 'x', type: 'INT32', logical_type: unknownType }
+    const filter = { x: { $lt: 0 } }
+    expect(canSkipRowGroup({ filter, rowGroup, physicalColumns: ['x'], schemaElements: { x: element } })).toBe(false)
+    const x = { element, pageStarts: [0], minValues: [1], maxValues: [10], nullPages: [false] }
+    expect(filterPageRanges(filter, { x }, 1)).toBeUndefined()
+    // a recognized logical type still prunes
+    /** @type {SchemaElement} */
+    const known = { ...element, logical_type: { type: 'INTEGER', bitWidth: 32, isSigned: true } }
+    expect(canSkipRowGroup({ filter, rowGroup, physicalColumns: ['x'], schemaElements: { x: known } })).toBe(true)
+  })
+
   it('returns false when no filter or column not found', () => {
     expect(canSkipRowGroup({ filter: { unknown: { $gt: 5 } }, rowGroup: makeRowGroup(1, 10), physicalColumns: ['x'] })).toBe(false)
   })
