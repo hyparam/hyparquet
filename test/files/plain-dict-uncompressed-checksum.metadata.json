@@ -119,5 +119,9 @@
     }
   ],
   "created_by": "parquet-mr version 1.13.0-SNAPSHOT (build 261f7d2679407c833545b56f4c85a4ae8b5c9ed4)",
+  "column_orders": [
+    "TYPE_DEFINED_ORDER",
+    "TYPE_DEFINED_ORDER"
+  ],
   "metadata_length": 525
 }

@@ -1,5 +1,10 @@
 {
   "created_by": "parquet-mr version 1.10.1 (build a89df8f9932b6ef6633d06069e50c9b7970bebd1)",
+  "column_orders": [
+    "TYPE_DEFINED_ORDER",
+    "TYPE_DEFINED_ORDER",
+    "TYPE_DEFINED_ORDER"
+  ],
   "metadata_length": 376,
   "num_rows": 4,
   "row_groups": [
