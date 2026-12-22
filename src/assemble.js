@@ -1,4 +1,4 @@
-import { isListLike, isMapLike } from './schema.js'
+import { isListElementGroup, isListLike, isMapLike } from './schema.js'
 import { decodeVariantColumn } from './variant.js'
 
 /**
@@ -129,7 +129,7 @@ function element(node, def, rep, ctx, unwrap) {
   }
   if (ctx.schemaPath) return reader(ctx.schemaPath[node.path.length + 1], def, rep, ctx)
   if (unwrap && children.length === 1) return reader(children[0], def, rep, ctx)
-  if (isListLike(node)) return reader(children[0], def, rep, ctx, true)
+  if (isListLike(node)) return reader(children[0], def, rep, ctx, !isListElementGroup(node))
 
   if (isMapLike(node)) {
     const start = ctx.leaves.length
@@ -145,7 +145,7 @@ function element(node, def, rep, ctx, unwrap) {
       if (first.definitionLevels[first.i] < def) return skip(leaves, map)
       do {
         const name = key()
-        map[name] = value()
+        map[name] = value ? value() : null
       } while (first.repetitionLevels[first.i] === rep)
       return map
     }
