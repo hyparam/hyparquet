@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "schema": [
+    {
+      "name": "schema",
+      "num_children": 1
+    },
+    {
+      "repetition_type": "OPTIONAL",
+      "name": "m",
+      "num_children": 1,
+      "converted_type": "MAP",
+      "logical_type": {
+        "type": "MAP"
+      }
+    },
+    {
+      "repetition_type": "REPEATED",
+      "name": "key_value",
+      "num_children": 1
+    },
+    {
+      "type": "BYTE_ARRAY",
+      "repetition_type": "REQUIRED",
+      "name": "key",
+      "converted_type": "UTF8",
+      "logical_type": {
+        "type": "STRING"
+      }
+    }
+  ],
+  "num_rows": 3,
+  "row_groups": [
+    {
+      "columns": [
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "BYTE_ARRAY",
+            "encodings": [
+              "PLAIN",
+              "RLE"
+            ],
+            "path_in_schema": [
+              "m",
+              "key_value",
+              "key"
+            ],
+            "codec": "UNCOMPRESSED",
+            "num_values": 4,
+            "total_uncompressed_size": 40,
+            "total_compressed_size": 40,
+            "data_page_offset": 4
+          }
+        }
+      ],
+      "total_byte_size": 40,
+      "num_rows": 3
+    }
+  ],
+  "created_by": "craft",
+  "metadata_length": 119
+}

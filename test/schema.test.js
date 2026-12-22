@@ -4,6 +4,7 @@ import {
   getMaxRepetitionLevel,
   getSchemaPath,
   getTreePath,
+  isListElementGroup,
   isListLike,
   isMapLike,
 } from '../src/schema.js'
@@ -98,6 +99,25 @@ describe('Parquet schema utils', () => {
     expect(isListLike(getSchemaPath(schema, ['structy'])[1])).toBe(false)
     expect(isListLike(getSchemaPath(schema, ['list_structy'])[1])).toBe(false)
     expect(isListLike(getSchemaPath(schema, ['invalid_list'])[1])).toBe(false)
+  })
+
+  it('isListElementGroup', () => {
+    /** @type {SchemaElement[]} */
+    const legacy = [
+      { name: 'root', num_children: 3 },
+      { name: 'a', repetition_type: 'OPTIONAL', num_children: 1, converted_type: 'LIST' },
+      { name: 'array', repetition_type: 'REPEATED', num_children: 1 },
+      { name: 'x', repetition_type: 'REQUIRED' },
+      { name: 'b', repetition_type: 'OPTIONAL', num_children: 1, converted_type: 'LIST' },
+      { name: 'b_tuple', repetition_type: 'REPEATED', num_children: 1 },
+      { name: 'x', repetition_type: 'REQUIRED' },
+      { name: 'c', repetition_type: 'OPTIONAL', num_children: 1, converted_type: 'LIST' },
+      { name: 'array', repetition_type: 'REPEATED' },
+    ]
+    expect(isListElementGroup(getSchemaPath(legacy, ['a'])[1])).toBe(true)
+    expect(isListElementGroup(getSchemaPath(legacy, ['b'])[1])).toBe(true)
+    expect(isListElementGroup(getSchemaPath(legacy, ['c'])[1])).toBe(false)
+    expect(isListElementGroup(getSchemaPath(schema, ['listy'])[1])).toBe(false)
   })
 
   it('isMapLike', () => {
