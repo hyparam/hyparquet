@@ -154,7 +154,7 @@ export interface FileMetaData {
   row_groups: RowGroup[]
   key_value_metadata?: KeyValue[]
   created_by?: string
-  // column_orders?: ColumnOrder[]
+  column_orders?: ColumnOrder[]
   // encryption_algorithm?: EncryptionAlgorithm
   // footer_signing_key_metadata?: Uint8Array
   metadata_length: number
@@ -463,6 +463,12 @@ export interface ColumnIndex {
   repetition_level_histograms?: bigint[]
   definition_level_histograms?: bigint[]
 }
+
+/**
+ * Sort order of a column's min/max statistics. UNDEFINED is any order this
+ * reader does not know: such statistics must not be used.
+ */
+export type ColumnOrder = 'TYPE_DEFINED_ORDER' | 'UNDEFINED'
 
 export type BoundaryOrder = 'UNORDERED' | 'ASCENDING' | 'DESCENDING'
 

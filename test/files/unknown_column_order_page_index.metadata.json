@@ -1,0 +1,73 @@
+{
+  "version": 2,
+  "schema": [
+    {
+      "repetition_type": "REQUIRED",
+      "name": "schema",
+      "num_children": 1
+    },
+    {
+      "type": "INT32",
+      "repetition_type": "OPTIONAL",
+      "name": "c"
+    }
+  ],
+  "num_rows": 1000,
+  "row_groups": [
+    {
+      "columns": [
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "INT32",
+            "encodings": [
+              "RLE",
+              "PLAIN"
+            ],
+            "path_in_schema": [
+              "c"
+            ],
+            "codec": "SNAPPY",
+            "num_values": 1000,
+            "total_uncompressed_size": 4270,
+            "total_compressed_size": 4318,
+            "data_page_offset": 4,
+            "encoding_stats": [
+              {
+                "page_type": "DATA_PAGE",
+                "encoding": "PLAIN",
+                "count": 10
+              }
+            ],
+            "size_statistics": {
+              "repetition_level_histogram": [],
+              "definition_level_histogram": [
+                0,
+                1000
+              ]
+            }
+          },
+          "offset_index_offset": 4486,
+          "offset_index_length": 101,
+          "column_index_offset": 4587,
+          "column_index_length": 164
+        }
+      ],
+      "total_byte_size": 4270,
+      "num_rows": 1000,
+      "file_offset": 4,
+      "total_compressed_size": 4318
+    }
+  ],
+  "key_value_metadata": [
+    {
+      "key": "ARROW:schema",
+      "value": "/////3gAAAAQAAAAAAAKAAwABgAFAAgACgAAAAABBAAMAAAACAAIAAAABAAIAAAABAAAAAEAAAAUAAAAEAAUAAgABgAHAAwAAAAQABAAAAAAAAECEAAAABwAAAAEAAAAAAAAAAEAAABjAAAACAAMAAgABwAIAAAAAAAAASAAAAA="
+    }
+  ],
+  "created_by": "parquet-cpp-arrow version 25.0.1",
+  "column_orders": [
+    "UNDEFINED"
+  ],
+  "metadata_length": 334
+}

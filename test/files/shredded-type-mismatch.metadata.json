@@ -165,5 +165,11 @@
     }
   ],
   "created_by": "DuckDB version v1.5.2 (build 8a5851971f)",
+  "column_orders": [
+    "TYPE_DEFINED_ORDER",
+    "TYPE_DEFINED_ORDER",
+    "TYPE_DEFINED_ORDER",
+    "TYPE_DEFINED_ORDER"
+  ],
   "metadata_length": 521
 }
