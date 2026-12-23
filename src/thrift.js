@@ -87,9 +87,11 @@ function readElement(reader, type) {
       listSize = readVarInt(reader)
     }
     const boolType = elemType === TRUE || elemType === FALSE
-    const values = new Array(listSize)
+    // Grow the array as elements are read, so memory is bounded by the bytes read.
+    // Preallocating trusts the declared size, and nested lists multiply it.
+    const values = []
     for (let i = 0; i < listSize; i++) {
-      values[i] = boolType ? readElement(reader, BYTE) === 1 : readElement(reader, elemType)
+      values.push(boolType ? readElement(reader, BYTE) === 1 : readElement(reader, elemType))
     }
     return values
   }
