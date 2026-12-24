@@ -155,11 +155,13 @@ function element(node, def, rep, ctx, unwrap) {
   const names = children.map(child => child.element.name)
   const fields = children.map(child => reader(child, def, rep, ctx))
   const variant = node.element.logical_type?.type === 'VARIANT'
+  // lives only as long as this read, so it never outlasts the rows
+  const decoded = variant ? new Map() : undefined
   return () => {
     /** @type {Record<string, any>} */
     const struct = {}
     for (let k = 0; k < fields.length; k++) struct[names[k]] = fields[k]()
-    return variant ? decodeVariantColumn(struct, ctx.parsers) : struct
+    return variant ? decodeVariantColumn(struct, ctx.parsers, decoded) : struct
   }
 }
 

@@ -4,9 +4,10 @@ import { assembleColumn } from '../src/assemble.js'
 import { DEFAULT_PARSERS } from '../src/convert.js'
 import { parquetReadObjects } from '../src/index.js'
 import { asyncBufferFromFile } from '../src/node.js'
+import { decodeVariantColumn } from '../src/variant.js'
 
 /**
- * @import {SchemaTree} from '../src/types.js'
+ * @import {ParquetParsers, SchemaTree} from '../src/types.js'
  */
 
 /** @type {SchemaTree} */
@@ -62,16 +63,17 @@ function decodeFixture(name) {
 /**
  * @param {Uint8Array[]} metadata
  * @param {Uint8Array[]} values
+ * @param {ParquetParsers} [parsers]
  * @returns {any[]} decoded variant values
  */
-function assembleVariants(metadata, values) {
+function assembleVariants(metadata, values, parsers = DEFAULT_PARSERS) {
   // required leaves have no levels
   const levels = { skipped: 0, definitionLevels: new Uint8Array(0), repetitionLevels: new Uint8Array(0) }
   const columns = new Map([
     ['variant.metadata', { ...levels, data: [metadata] }],
     ['variant.value', { ...levels, data: [values] }],
   ])
-  return assembleColumn(variantSchema, columns, DEFAULT_PARSERS, 0, values.length)
+  return assembleColumn(variantSchema, columns, parsers, 0, values.length)
 }
 
 describe('variant decoding', () => {
@@ -104,6 +106,51 @@ describe('variant decoding', () => {
 
     expect(assembleVariants([metadata, Uint8Array.from(metadata)], [stringValue, arrayValue]))
       .toEqual(['hi', [1, 'foo']])
+  })
+})
+
+describe('repeated variant values', () => {
+  // dictionaries ['foo'] and ['bar'], and an object holding field 0: 'hello world'
+  const foo = Uint8Array.from([0x11, 0x01, 0x00, 0x03, 0x66, 0x6f, 0x6f])
+  const bar = Uint8Array.from([0x11, 0x01, 0x00, 0x03, 0x62, 0x61, 0x72])
+  const text = [...new TextEncoder().encode('hello world')]
+  const value = Uint8Array.from([0x02, 0x01, 0x00, 0x00, 1 + text.length, text.length << 2 | 1, ...text])
+
+  it('decodes a value shared by dictionary-encoded rows once', () => {
+    const [a, b, c] = assembleVariants([foo, foo, foo], [value, value, Uint8Array.from(value)])
+    expect(a).toEqual({ foo: 'hello world' })
+    expect(b).toBe(a)
+    // equal bytes that are not shared are decoded again
+    expect(c).toEqual(a)
+    expect(c).not.toBe(a)
+  })
+
+  it('does not reuse a value under other metadata', () => {
+    expect(assembleVariants([foo, bar, foo], [value, value, value]))
+      .toEqual([{ foo: 'hello world' }, { bar: 'hello world' }, { foo: 'hello world' }])
+  })
+
+  it('does not share values between reads', () => {
+    const [a] = assembleVariants([foo], [value])
+    const [b] = assembleVariants([foo], [value])
+    expect(b).toEqual(a)
+    expect(b).not.toBe(a)
+  })
+
+  it('uses the parsers of each read', () => {
+    // timestamp_micros
+    const time = Uint8Array.from([12 << 2, 0x40, 0x42, 0x0f, 0, 0, 0, 0, 0])
+    const parsers = { ...DEFAULT_PARSERS, timestampFromMicroseconds: String }
+    expect(assembleVariants([foo, foo], [time, time])).toEqual([new Date(1000), new Date(1000)])
+    expect(assembleVariants([foo, foo], [time, time], parsers)).toEqual(['1000000', '1000000'])
+  })
+
+  it('keeps shredded fields of rows that share a partial value apart', () => {
+    const decoded = new Map()
+    const rows = [1, 2].map(n => decodeVariantColumn(
+      { metadata: foo, value, typed_value: { foo: { typed_value: n } } }, DEFAULT_PARSERS, decoded))
+    expect(rows).toEqual([{ foo: 1 }, { foo: 2 }])
+    expect(decodeVariantColumn({ metadata: foo, value }, DEFAULT_PARSERS, decoded)).toEqual({ foo: 'hello world' })
   })
 })
 
