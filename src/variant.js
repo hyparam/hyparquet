@@ -16,13 +16,18 @@ const metadataCache = new WeakMap()
 /**
  * Recursively decode variant structs into native values.
  *
+ * Rows of a dictionary-encoded column share the bytes of a repeated value.
+ * Pass one `decoded` map for all rows of a read to decode each distinct value
+ * once. Those rows then share one object, as dictionary-encoded JSON rows do.
+ *
  * @param {any} value
  * @param {ParquetParsers} [parsers]
+ * @param {Map<Uint8Array, {metadata: VariantMetadata, value: any}>} [decoded] values decoded so far
  * @returns {any}
  */
-export function decodeVariantColumn(value, parsers = DEFAULT_PARSERS) {
+export function decodeVariantColumn(value, parsers = DEFAULT_PARSERS, decoded) {
   if (Array.isArray(value)) {
-    return value.map(entry => decodeVariantColumn(entry, parsers))
+    return value.map(entry => decodeVariantColumn(entry, parsers, decoded))
   }
   if (typeof value !== 'object') return value
 
@@ -33,7 +38,17 @@ export function decodeVariantColumn(value, parsers = DEFAULT_PARSERS) {
     const shreddedFields = value.typed_value && decodeTypedValue(value.typed_value, metadata, parsers)
 
     // Decode binary value (may contain additional fields for partially shredded objects)
-    const binaryValue = value.value && readVariant(makeReader(value.value), metadata, parsers)
+    let binaryValue = value.value
+    if (binaryValue) {
+      // field ids in the value only have names in its own metadata
+      const seen = decoded?.get(value.value)
+      if (seen?.metadata === metadata) {
+        binaryValue = seen.value
+      } else {
+        binaryValue = readVariant(makeReader(value.value), metadata, parsers)
+        decoded?.set(value.value, { metadata, value: binaryValue })
+      }
+    }
 
     // Merge shredded and binary values for partially shredded objects
     if (shreddedFields && binaryValue) {
