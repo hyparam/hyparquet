@@ -123,7 +123,8 @@ export function decompressPage(compressedBytes, uncompressed_page_size, codec, c
   } else if (customDecompressor) {
     page = customDecompressor(compressedBytes, uncompressed_page_size)
   } else if (codec === 'SNAPPY') {
-    const length = snappyLength(compressedBytes)
+    // an empty page may have zero compressed bytes, which is not a valid stream
+    const length = uncompressed_page_size ? snappyLength(compressedBytes) : 0
     if (length !== uncompressed_page_size) {
       throw new Error(`parquet decompressed page length ${length} does not match header ${uncompressed_page_size}`)
     }
