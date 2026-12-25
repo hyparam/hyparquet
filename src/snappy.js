@@ -22,6 +22,23 @@ function copyBytes(fromArray, fromPos, toArray, toPos, length) {
 }
 
 /**
+ * Read the uncompressed length varint from a snappy stream header.
+ *
+ * @param {Uint8Array} input compressed data
+ * @returns {number} uncompressed byte length
+ */
+export function snappyLength(input) {
+  let length = 0
+  for (let i = 0; i < input.byteLength; i++) {
+    const c = input[i]
+    if (i === 4 && c > 0x0f) throw new Error('invalid snappy length header')
+    length += (c & 0x7f) * 2 ** (i * 7)
+    if (c < 128) return length
+  }
+  throw new Error('invalid snappy length header')
+}
+
+/**
  * Decompress snappy data.
  * Accepts an output buffer to avoid allocating a new buffer for each call.
  *
