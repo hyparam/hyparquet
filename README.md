@@ -219,6 +219,32 @@ await parquetRead({
 
 The `parquetReadObjects` function defaults to `rowFormat: 'object'`.
 
+### Custom parsers
+
+By default, Hyparquet converts timestamps to JavaScript `Date` objects, which have millisecond precision.
+To keep nanosecond timestamps as `bigint` values, pass a `parsers` object to `parquetReadObjects` or `parquetRead`.
+
+```javascript
+import { parquetReadObjects } from 'hyparquet'
+
+const rows = await parquetReadObjects({
+  file,
+  parsers: {
+    timestampFromNanoseconds: nanos => nanos,
+  },
+})
+```
+
+Hyparquet uses the value returned by your parser for every column of that type. Other types keep their defaults, so millisecond and microsecond timestamps still become `Date` objects.
+
+If you read metadata separately, pass the same `parsers` object to `parquetMetadataAsync(file, { parsers })` to decode timestamp statistics consistently.
+
+| Parser | Input |
+| --- | --- |
+| `timestampFromMilliseconds`, `timestampFromMicroseconds`, `timestampFromNanoseconds` | `bigint` in the corresponding unit |
+| `dateFromDays` | `number` of days since 1970-01-01 |
+| `stringFromBytes`, `jsonFromBytes`, `uuidFromBytes`, `geometryFromBytes`, `geographyFromBytes` | `Uint8Array` containing the encoded value |
+
 ### Binary columns
 
 Hyparquet defaults to decoding binary columns as utf8 text strings. A parquet `BYTE_ARRAY` column may contain arbitrary binary data or utf8 encoded text data. In theory, a column should be annotated as [LogicalType](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md) STRING if it contains utf8 text. But in practice, many parquet files omit this annotation. Hyparquet's default decoding behavior can be disabled by setting the `utf8` option to `false`. The `utf8` option only affects `BYTE_ARRAY` columns _without_ an annotation.
