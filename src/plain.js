@@ -90,7 +90,8 @@ function readPlainInt64(reader, count) {
 function readPlainInt96(reader, count) {
   const values = new Array(count)
   for (let i = 0; i < count; i++) {
-    const low = reader.view.getBigInt64(reader.offset + i * 12, true)
+    // Keep the low word from sign-extending into the day word.
+    const low = reader.view.getBigUint64(reader.offset + i * 12, true)
     const high = reader.view.getInt32(reader.offset + i * 12 + 8, true)
     values[i] = BigInt(high) << 64n | low
   }
