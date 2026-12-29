@@ -7,7 +7,7 @@ import { deltaBinaryUnpack, deltaByteArray, deltaLengthByteArray } from './delta
 import { byteStreamSplit, readRleBitPackedHybrid } from './encoding.js'
 import { readPlain } from './plain.js'
 import { getMaxDefinitionLevel, getMaxRepetitionLevel, isFlatColumn } from './schema.js'
-import { snappyUncompress } from './snappy.js'
+import { snappyLength, snappyUncompress } from './snappy.js'
 
 /**
  * Read a data page from uncompressed reader.
@@ -123,6 +123,11 @@ export function decompressPage(compressedBytes, uncompressed_page_size, codec, c
   } else if (customDecompressor) {
     page = customDecompressor(compressedBytes, uncompressed_page_size)
   } else if (codec === 'SNAPPY') {
+    // an empty page may have zero compressed bytes, which is not a valid stream
+    const length = uncompressed_page_size ? snappyLength(compressedBytes) : 0
+    if (length !== uncompressed_page_size) {
+      throw new Error(`parquet decompressed page length ${length} does not match header ${uncompressed_page_size}`)
+    }
     page = new Uint8Array(uncompressed_page_size)
     snappyUncompress(compressedBytes, page)
   } else {

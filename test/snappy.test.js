@@ -1,6 +1,6 @@
 import fs from 'fs'
 import { describe, expect, it } from 'vitest'
-import { snappyUncompress } from '../src/snappy.js'
+import { snappyLength, snappyUncompress } from '../src/snappy.js'
 
 describe('snappy uncompress', () => {
   it('decompresses valid input correctly', () => {
@@ -69,5 +69,25 @@ describe('snappy uncompress', () => {
       .toThrow('missing eof marker')
     expect(() => snappyUncompress(new Uint8Array([0x02, 0x00, 0x68]), output))
       .toThrow('premature end of input')
+  })
+})
+
+describe('snappyLength', () => {
+  it('reads uncompressed length varints', () => {
+    expect(snappyLength(new Uint8Array([0x00]))).toBe(0)
+    expect(snappyLength(new Uint8Array([0x01, 0x02, 0x03]))).toBe(1)
+    expect(snappyLength(new Uint8Array([0x7f]))).toBe(127)
+    expect(snappyLength(new Uint8Array([0x80, 0x01]))).toBe(128)
+    expect(snappyLength(new Uint8Array([0x80, 0xc2, 0xd7, 0x2f]))).toBe(100_000_000)
+    expect(snappyLength(new Uint8Array([0xff, 0xff, 0xff, 0xff, 0x0f]))).toBe(0xffffffff)
+  })
+
+  it('throws for invalid length headers', () => {
+    expect(() => snappyLength(new Uint8Array([]))).toThrow('invalid snappy length header')
+    expect(() => snappyLength(new Uint8Array([0xff]))).toThrow('invalid snappy length header')
+    expect(() => snappyLength(new Uint8Array([0x80, 0x80, 0x80, 0x80, 0x10])))
+      .toThrow('invalid snappy length header')
+    expect(() => snappyLength(new Uint8Array([0x80, 0x80, 0x80, 0x80, 0x80, 0x01])))
+      .toThrow('invalid snappy length header')
   })
 })
