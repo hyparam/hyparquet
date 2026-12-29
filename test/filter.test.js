@@ -111,6 +111,15 @@ describe('matchFilter', () => {
     expect(matchFilter(record, { 'a.b.c': { $not: { $gt: 40 } } })).toBe(false)
   })
 
+  it('treats a nested path under a null struct as null', () => {
+    const record = { a: null }
+    expect(matchFilter(record, { 'a.b': { $eq: null } })).toBe(true)
+    expect(matchFilter(record, { 'a.b.c': { $eq: null } })).toBe(true)
+    expect(matchFilter(record, { 'a.b': { $ne: null } })).toBe(false)
+    expect(matchFilter(record, { 'a.b': { $nin: [null] } })).toBe(false)
+    expect(matchFilter(record, { 'a.b': { $in: [null, 1] } })).toBe(true)
+  })
+
   it('returns false when nested path does not exist', () => {
     const record = { a: { b: 1 } }
     expect(matchFilter(record, { 'a.c': { $eq: 1 } })).toBe(false)

@@ -424,6 +424,8 @@ export function unionRanges(a, b) {
 function resolve(record, path) {
   let value = record
   for (const part of path.split('.')) {
+    // every field under a null struct is null, as its definition levels say
+    if (value === null) return null
     value = value?.[part]
   }
   return value

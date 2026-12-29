@@ -310,6 +310,18 @@ describe('parquetQuery', () => {
     ])
   })
 
+  it('matches null on a nested path when a parent struct is null', async () => {
+    const file = await asyncBufferFromFile('test/files/hyparquet_struct.parquet')
+    const nullCity = await parquetQuery({ file, filter: { 'person.address.city': { $eq: null } } })
+    expect(nullCity).toEqual([
+      { person: null },
+      { person: { name: 'Ben', address: null } },
+      { person: { name: 'Cara', address: { city: null } } },
+    ])
+    const city = await parquetQuery({ file, filter: { 'person.address.city': { $ne: null } } })
+    expect(city).toEqual([{ person: { name: 'Ada', address: { city: 'London' } } }])
+  })
+
   it('throws on non-existent column in filter', async () => {
     const file = await asyncBufferFromFile('test/files/datapage_v2.snappy.parquet')
     await expect(parquetQuery({ file, filter: { nonExistent: { $eq: 1 } } }))
