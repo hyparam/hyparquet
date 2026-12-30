@@ -55,6 +55,8 @@ export function decodeVariantColumn(value, parsers = DEFAULT_PARSERS) {
  */
 function decodeTypedValue(typedValue, metadata, parsers) {
   if (typedValue instanceof Date) return typedValue
+  // an object a parser made, as decimalFromUnscaled may, is the value itself, not a shredded object
+  if (typeof typedValue === 'object' && typedValue?.constructor && typedValue.constructor !== Object && !Array.isArray(typedValue) && !(typedValue instanceof Uint8Array)) return typedValue
 
   // Handle {typed_value, value} wrapper - unwrap and recurse
   if (typedValue && typeof typedValue === 'object' && !Array.isArray(typedValue) && !(typedValue instanceof Uint8Array)) {
@@ -207,11 +209,11 @@ function readVariantPrimitive(reader, typeId, parsers) {
     return value
   }
   case 8:
-    return readVariantDecimal(reader, 4)
+    return readVariantDecimal(reader, 4, parsers)
   case 9:
-    return readVariantDecimal(reader, 8)
+    return readVariantDecimal(reader, 8, parsers)
   case 10:
-    return readVariantDecimal(reader, 16)
+    return readVariantDecimal(reader, 16, parsers)
   case 11: {
     const value = reader.view.getInt32(reader.offset, true)
     reader.offset += 4
@@ -330,9 +332,10 @@ function readVariantArray(reader, header, metadata, parsers) {
 /**
  * @param {DataReader} reader
  * @param {number} width
- * @returns {number}
+ * @param {ParquetParsers} parsers
+ * @returns {any}
  */
-function readVariantDecimal(reader, width) {
+function readVariantDecimal(reader, width, parsers) {
   const scale = reader.view.getUint8(reader.offset)
   reader.offset += 1
   let unscaled
@@ -349,6 +352,8 @@ function readVariantDecimal(reader, width) {
     reader.offset += 16
   }
 
+  // an optional parser gets the exact unscaled integer, which a double can't hold past 15 digits
+  if (parsers.decimalFromUnscaled) return parsers.decimalFromUnscaled(unscaled, scale)
   return Number(unscaled) / 10 ** scale
 }
 

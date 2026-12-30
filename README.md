@@ -225,6 +225,21 @@ Hyparquet defaults to decoding binary columns as utf8 text strings. A parquet `B
 
 If Hyparquet detects a [GeoParquet](https://geoparquet.org/) file, any geospatial column will be marked with the GEOMETRY or GEOGRAPHY logical type and decoded to GeoJSON geometries. Set the `geoparquet` option to `false` to disable this behavior.
 
+### Decimal columns
+
+Hyparquet decodes `DECIMAL` values to JavaScript numbers. A decimal with more than 15 significant digits is rounded to the nearest double: a `DECIMAL(38,9)` value of `9876543210.123456789` reads as `9876543210.123457`. To keep every digit, pass a `decimalFromUnscaled` parser. It receives the unscaled value as a `BigInt` and the scale, and returns the value you want in its place:
+
+```javascript
+const data = await parquetReadObjects({
+  file,
+  parsers: {
+    decimalFromUnscaled: (unscaled, scale) => new Decimal(unscaled, scale),
+  },
+})
+```
+
+The parser also applies to decimals inside `VARIANT` values and to `DECIMAL` statistics. Return a number, a string or an instance of a class. A plain object inside a `VARIANT` would be read as a shredded object.
+
 ## Compression
 
 By default, hyparquet supports uncompressed and snappy-compressed parquet files.

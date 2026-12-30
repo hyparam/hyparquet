@@ -23,6 +23,19 @@ export function reader(bytes) {
 }
 
 /**
+ * Writes a DECIMAL's unscaled integer and scale as an exact decimal string
+ *
+ * @param {bigint} unscaled
+ * @param {number} scale
+ * @returns {string}
+ */
+export function decimalString(unscaled, scale) {
+  const sign = unscaled < 0n ? '-' : ''
+  const digits = (unscaled < 0n ? -unscaled : unscaled).toString().padStart(scale + 1, '0')
+  return scale ? `${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}` : sign + digits
+}
+
+/**
  * Wraps an AsyncBuffer to count the number of fetches made
  *
  * @import {AsyncBuffer} from '../src/types.js'

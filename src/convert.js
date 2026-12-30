@@ -112,8 +112,12 @@ export function convert(data, columnDecoder) {
     // (3 * 10 ** -1 is 0.30000000000000004, 3 / 10 ** 1 is 0.3)
     const factor = 10 ** scale
     const arr = new Array(data.length)
+    // an optional parser gets the exact unscaled integer, which a double can't hold past 15 digits
+    const { decimalFromUnscaled } = parsers
     for (let i = 0; i < arr.length; i++) {
-      if (data[i] instanceof Uint8Array) {
+      if (decimalFromUnscaled) {
+        arr[i] = decimalFromUnscaled(data[i] instanceof Uint8Array ? parseUnscaled(data[i]) : BigInt(data[i]), scale)
+      } else if (data[i] instanceof Uint8Array) {
         // Large scales can overflow the divisor while the result is still representable.
         arr[i] = scale > 308 ? parseDecimal(data[i]) * 10 ** -scale : parseDecimal(data[i]) / factor
       } else {
@@ -175,7 +179,7 @@ export function convert(data, columnDecoder) {
   }
   if (ltype?.type === 'TIMESTAMP') {
     const { unit } = ltype
-    /** @type {ParquetParsers[keyof ParquetParsers]} */
+    /** @type {ParquetParsers['timestampFromMilliseconds']} */
     let parser = parsers.timestampFromMilliseconds
     if (unit === 'MICROS') parser = parsers.timestampFromMicroseconds
     if (unit === 'NANOS') parser = parsers.timestampFromNanoseconds
@@ -204,7 +208,17 @@ export function decimalScale(element) {
  * @returns {number}
  */
 export function parseDecimal(bytes) {
-  if (!bytes.length) return 0
+  return Number(parseUnscaled(bytes))
+}
+
+/**
+ * Reads a DECIMAL's unscaled integer: big-endian two's complement.
+ *
+ * @param {Uint8Array} bytes
+ * @returns {bigint}
+ */
+export function parseUnscaled(bytes) {
+  if (!bytes.length) return 0n
 
   let value = 0n
   for (const byte of bytes) {
@@ -217,7 +231,7 @@ export function parseDecimal(bytes) {
     value -= 2n ** BigInt(bits)
   }
 
-  return Number(value)
+  return value
 }
 
 /**
