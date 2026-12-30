@@ -104,6 +104,16 @@ describe('deserializeTCompactProtocol function', () => {
       .toThrow('thrift struct ended without STOP')
   })
 
+  it('does not preallocate nested lists', () => {
+    // field 1: 3000 nested lists, each declaring 200000 elements, in a 212 kB buffer.
+    // Preallocating every level would need 4.8 GB.
+    const bytes = new Uint8Array(212_001)
+    bytes[0] = 0x19
+    for (let i = 0; i < 3000; i++) bytes.set([0xf9, 0xc0, 0x9a, 0x0c], 1 + i * 4)
+    expect(() => deserializeTCompactProtocol({ view: new DataView(bytes.buffer), offset: 0 }))
+      .toThrow('Offset is outside the bounds of the DataView')
+  })
+
   it('throws when a binary length exceeds the view', () => {
     const bytes = new Uint8Array([0x18, 0x05, 0x61, 0x62, 0x00, 0x63, 0x64, 0x65])
     const view = new DataView(bytes.buffer, 0, 5)
