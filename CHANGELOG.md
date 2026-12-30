@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.35.4]
+ - Treat a nested filter path under a null struct as null, so $eq null and $ne null match correctly (#244)
+
 ## [1.35.3]
  - Ignore deprecated min/max statistics unless the sort order is signed, which could drop matching rows when filtering (#229)
  - Coalesce column chunk reads in file order (#243)
