@@ -55,19 +55,18 @@ describe('readPlain', () => {
     expect(reader.offset).toBe(9)
   })
 
-  it('reads INT96 values', () => {
-    const buffer = new ArrayBuffer(12)
-    const view = new DataView(buffer)
-
-    // INT96 value split into 64-bit low part and 32-bit high part
-    const low = BigInt('0x0123456789ABCDEF')
-    const high = 0x02345678
-    view.setBigInt64(0, low, true)
+  it.each([
+    [0x0123456789abcdefn, 0x02345678],
+    [0x8000000000000000n, 2440588],
+    [0xffffffffffffffffn, -42],
+  ])('reads INT96 low word %s with day word %s', (low, high) => {
+    const view = new DataView(new ArrayBuffer(12))
+    view.setBigUint64(0, low, true)
     view.setInt32(8, high, true)
     const reader = { view, offset: 0 }
-    const result = readPlain(reader, 'INT96', 1, undefined)
-    const expectedValue = BigInt(high) << 64n | low
-    expect(result).toEqual([expectedValue])
+    const [value] = readPlain(reader, 'INT96', 1, undefined)
+    expect(value >> 64n).toBe(BigInt(high))
+    expect(BigInt.asUintN(64, value)).toBe(low)
     expect(reader.offset).toBe(12)
   })
 
