@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { deserializeTCompactProtocol, readVarInt } from '../src/thrift.js'
 import { reader } from './helpers.js'
 
+/**
+ * @import {DataReader} from '../src/types.js'
+ */
+
 describe('deserializeTCompactProtocol function', () => {
 
   it('parses basic types correctly', () => {
@@ -109,6 +113,42 @@ describe('deserializeTCompactProtocol function', () => {
     const view = new DataView(bytes.buffer, 0, 5)
     expect(() => deserializeTCompactProtocol({ view, offset: 0 }))
       .toThrow('thrift binary length 5 exceeds remaining 3 bytes')
+  })
+
+  it('throws on structs nested past the depth limit', () => {
+    // field 1: struct, repeated. The outermost struct counts as the first level.
+    /**
+     * @param {number} depth
+     * @returns {DataReader}
+     */
+    function nested(depth) {
+      return reader([...Array(depth - 1).fill(0x1c), ...Array(depth).fill(0)])
+    }
+    expect(deserializeTCompactProtocol(nested(3))).toEqual({ field_1: { field_1: {} } })
+    expect(() => deserializeTCompactProtocol(nested(64))).not.toThrow()
+    expect(() => deserializeTCompactProtocol(nested(65))).toThrow('thrift nesting exceeds max depth 64')
+    expect(() => deserializeTCompactProtocol(nested(20000))).toThrow('thrift nesting exceeds max depth 64')
+  })
+
+  it('throws on lists nested past the depth limit', () => {
+    // field 1: list of one list, repeated. The innermost list is empty.
+    /**
+     * @param {number} depth
+     * @returns {DataReader}
+     */
+    function nested(depth) {
+      return reader([0x19, ...Array(depth - 2).fill(0x19), 0x09, 0])
+    }
+    expect(deserializeTCompactProtocol(nested(3))).toEqual({ field_1: [[]] })
+    expect(() => deserializeTCompactProtocol(nested(64))).not.toThrow()
+    expect(() => deserializeTCompactProtocol(nested(65))).toThrow('thrift nesting exceeds max depth 64')
+    expect(() => deserializeTCompactProtocol(nested(20000))).toThrow('thrift nesting exceeds max depth 64')
+  })
+
+  it('throws on alternating lists and structs nested past the depth limit', () => {
+    // field 1: list of one struct, repeated
+    const bytes = Array.from({ length: 20000 }, () => [0x19, 0x1c]).flat()
+    expect(() => deserializeTCompactProtocol(reader(bytes))).toThrow('thrift nesting exceeds max depth 64')
   })
 
 })

@@ -15,6 +15,10 @@ const BINARY = 8
 const LIST = 9
 const STRUCT = 12
 
+// Max nesting of structs and lists, same as the default in Apache Thrift.
+// Parquet's own structures nest at most 8 deep.
+const MAX_DEPTH = 64
+
 // Precomputed keys for the field ids parquet uses, to avoid building a string per field
 /** @type {`field_${number}`[]} */
 const FIELD_NAMES = []
@@ -27,6 +31,17 @@ for (let i = 0; i < 32; i++) FIELD_NAMES.push(`field_${i}`)
  * @returns {{ [key: `field_${number}`]: any }}
  */
 export function deserializeTCompactProtocol(reader) {
+  return readStruct(reader, 1)
+}
+
+/**
+ * Read the fields of a struct until STOP
+ *
+ * @param {DataReader} reader
+ * @param {number} depth nesting depth of this struct
+ * @returns {ThriftObject}
+ */
+function readStruct(reader, depth) {
   /** @type {ThriftObject} */
   const value = {}
   let fid = 0
@@ -39,7 +54,7 @@ export function deserializeTCompactProtocol(reader) {
     if (type === STOP) break
     const delta = byte >> 4
     fid = delta ? fid + delta : readZigZag(reader)
-    value[FIELD_NAMES[fid] ?? `field_${fid}`] = readElement(reader, type)
+    value[FIELD_NAMES[fid] ?? `field_${fid}`] = readElement(reader, type, depth)
   }
 
   return value
@@ -50,9 +65,13 @@ export function deserializeTCompactProtocol(reader) {
  *
  * @param {DataReader} reader
  * @param {number} type
+ * @param {number} depth nesting depth of the enclosing struct or list
  * @returns {ThriftType}
  */
-function readElement(reader, type) {
+function readElement(reader, type, depth) {
+  if ((type === STRUCT || type === LIST) && ++depth > MAX_DEPTH) {
+    throw new Error(`thrift nesting exceeds max depth ${MAX_DEPTH}`)
+  }
   switch (type) {
   case TRUE:
     return true
@@ -89,13 +108,12 @@ function readElement(reader, type) {
     const boolType = elemType === TRUE || elemType === FALSE
     const values = new Array(listSize)
     for (let i = 0; i < listSize; i++) {
-      values[i] = boolType ? readElement(reader, BYTE) === 1 : readElement(reader, elemType)
+      values[i] = boolType ? readElement(reader, BYTE, depth) === 1 : readElement(reader, elemType, depth)
     }
     return values
   }
   case STRUCT:
-    // main function handles struct parsing
-    return deserializeTCompactProtocol(reader)
+    return readStruct(reader, depth)
   default:
     // MAP, SET, UUID not used by parquet
     throw new Error(`thrift unhandled type: ${type}`)
