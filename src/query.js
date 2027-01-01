@@ -112,8 +112,15 @@ async function parquetReadRows(options) {
   let groupStart = 0
   const groupEnds = rowGroups.map(group => groupStart += Number(group.num_rows))
   for (const index of rows) {
-    const groupIndex = groupEnds.findIndex(end => index < end)
-    groupIncluded[groupIndex] = true
+    // Find the first group whose exclusive end is past this row.
+    let low = 0
+    let high = groupEnds.length
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2)
+      if (index < groupEnds[mid]) high = mid
+      else low = mid + 1
+    }
+    groupIncluded[low] = true
   }
 
   // Compute row ranges to fetch

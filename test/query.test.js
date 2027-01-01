@@ -64,6 +64,18 @@ describe('parquetQuery', () => {
     expect(JSON.stringify(rows)).toBe(JSON.stringify(withoutIndices))
   })
 
+  it('selects the first row of a later group at an exact group boundary', async () => {
+    const file = await asyncBufferFromFile('test/files/datapage_v2.snappy.parquet')
+    const metadata = await parquetMetadataAsync(file)
+    // Repeat the five-row group so sorting by b starts with rows 0, 5 and 10.
+    metadata.row_groups = Array(3).fill(metadata.row_groups[0])
+    metadata.num_rows = 15n
+    const rows = await parquetQuery({
+      file, metadata, columns: ['b'], orderBy: 'b', rowStart: 2, rowEnd: 3,
+    })
+    expect(rows).toEqual([{ __index__: 10, b: 1 }])
+  })
+
   it('skips unselected row groups when sorting', async () => {
     const file = countingBuffer(await asyncBufferFromFile('test/files/alpha.parquet'))
     const metadata = await parquetMetadataAsync(file)
