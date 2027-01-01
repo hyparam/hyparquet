@@ -95,6 +95,21 @@ describe('deltaBinaryUnpack', () => {
     })
   }
 
+  it('reads each INT64 word once when residuals cross word boundaries', () => {
+    // A full miniblock of 32 five-bit residuals spans five words.
+    const { bytes, expected } = fixture(33, 5, 0, 0, 128, 4)
+    const view = new DataView(bytes.buffer)
+    let reads = 0
+    view.getUint32 = (offset, littleEndian) => {
+      reads++
+      return DataView.prototype.getUint32.call(view, offset, littleEndian)
+    }
+    const output = new BigInt64Array(33)
+    deltaBinaryUnpack({ view, offset: 0 }, 33, output)
+    expect(output).toEqual(BigInt64Array.from(expected, BigInt))
+    expect(reads).toBe(5)
+  })
+
   it('decodes unsigned INT64 residuals at every bit width', () => {
     for (let width = 0; width <= 64; width++) {
       const bytes = new Uint8Array(10 + 4 * width).fill(255)
