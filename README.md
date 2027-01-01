@@ -116,6 +116,19 @@ const file: AsyncBuffer = await asyncBufferFromUrl({ url, requestInit, byteLengt
 const data = await parquetReadObjects({ file })
 ```
 
+Chromium's HTTP cache holds a single-writer lock per URL, so parallel range requests to one file run one at a time. Pass `cache: 'no-store'` to let them run in parallel. The browser then no longer caches those ranges; wrap the file with `cachedAsyncBuffer` to reuse ranges that are read again.
+
+```typescript
+import { asyncBufferFromUrl, cachedAsyncBuffer, parquetReadObjects } from 'hyparquet'
+
+const url = 'https://s3.hyperparam.app/wiki_en.parquet'
+const file = cachedAsyncBuffer(await asyncBufferFromUrl({
+  url,
+  requestInit: { cache: 'no-store' },
+}))
+const data = await parquetReadObjects({ file })
+```
+
 #### asyncBufferFromFile
 
 If you are in a node.js environment, use `asyncBufferFromFile` to wrap a local file as an `AsyncBuffer`:
