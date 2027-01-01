@@ -273,6 +273,16 @@ describe('asyncBufferFromUrl', () => {
     })
   })
 
+  it('returns an empty buffer for zero-length slices without fetching', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(new Response(null, { status: 416 }))
+    const buffer = await asyncBufferFromUrl({ url: 'https://example.com', byteLength: 1024, fetch })
+
+    for (const [start, end] of [[0, 0], [100, 100], [1024, 1024], [1024]]) {
+      expect(await buffer.slice(start, end)).toEqual(new ArrayBuffer(0))
+    }
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it('slice method handles undefined end parameter', async () => {
     const mockArrayBuffer = new ArrayBuffer(100)
     global.fetch = vi.fn().mockResolvedValueOnce({
