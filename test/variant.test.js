@@ -274,4 +274,34 @@ describe('shredded variant', () => {
       { v: { d: new Date('2024-01-15T10:30:00.000Z'), event_type: 'timeout' } },
     ])
   })
+
+  it('merges unshredded fields of partially shredded objects inside an array', async () => {
+    // case-126: testArrayWithNestedObject
+    const file = await asyncBufferFromFile('test/files/shredded-array-partial-object.parquet')
+    const rows = await parquetReadObjects({ file })
+    expect(rows).toStrictEqual([
+      { id: 1, var: [{ a: 1, b: 'comedy' }, { a: 2, b: 'drama' }] },
+      { id: 2, var: [{ a: 3, b: 'action', c: 'str' }, { a: 4, b: 'horror', d: new Date('2024-01-30') }] },
+    ])
+  })
+
+  it('leaves out shredded object fields whose value and typed_value are both null', async () => {
+    // case-038: testShreddedObjectMissingTypedValue
+    const missingTypedValue = await parquetReadObjects({ file: await asyncBufferFromFile('test/files/shredded-object-missing-typed-value.parquet') })
+    expect(missingTypedValue).toStrictEqual([{ id: 1, var: { b: 'iceberg' } }])
+    // case-130: testEmptyShreddedObject
+    const empty = await parquetReadObjects({ file: await asyncBufferFromFile('test/files/shredded-empty-object.parquet') })
+    expect(empty).toStrictEqual([{ id: 1, var: {} }])
+    // case-133: testShreddedObjectMissingField
+    const missingField = await parquetReadObjects({ file: await asyncBufferFromFile('test/files/shredded-object-missing-field.parquet') })
+    expect(missingField).toStrictEqual([{ id: 1, var: { a: false } }])
+    // case-083: testMixedRecords
+    const mixed = await parquetReadObjects({ file: await asyncBufferFromFile('test/files/shredded-mixed-records.parquet') })
+    expect(mixed).toStrictEqual([
+      { id: 0, var: null },
+      { id: 1, var: { c: { b: 'iceberg' } } },
+      { id: 2, var: { c: 8, d: -0 } },
+      { id: 3, var: { c: { a: 34, b: '' }, d: 0 } },
+    ])
+  })
 })
