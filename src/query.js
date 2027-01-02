@@ -156,12 +156,27 @@ async function parquetReadRows(options) {
 }
 
 /**
+ * Compare values for sorting in ascending order, with NaN after all other
+ * values and nulls last.
+ *
  * @param {any} a
  * @param {any} b
  * @returns {number}
  */
 function compare(a, b) {
+  // null and NaN have no consistent order under < and >, so rank them first
+  const rank = sortRank(a) - sortRank(b)
+  if (rank) return rank
   if (a < b) return -1
   if (a > b) return 1
-  return 0 // TODO: null handling
+  return 0
+}
+
+/**
+ * @param {any} value
+ * @returns {number}
+ */
+function sortRank(value) {
+  if (value === null || value === undefined) return 2
+  return Number.isNaN(value) ? 1 : 0
 }

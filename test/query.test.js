@@ -64,6 +64,30 @@ describe('parquetQuery', () => {
     expect(JSON.stringify(rows)).toBe(JSON.stringify(withoutIndices))
   })
 
+  it('sorts nulls after all other values', async () => {
+    const file = await asyncBufferFromFile('test/files/delta_encoding_optional_column.parquet')
+    const names = await parquetReadColumn({ file, columns: ['c_first_name'] })
+    const nonNull = Array.from(names).filter(name => name !== null)
+    expect(nonNull).toHaveLength(97)
+    const expected = [...nonNull.sort(), null, null, null]
+
+    const rows = await parquetQuery({ file, orderBy: 'c_first_name' })
+    expect(rows.map(row => row.c_first_name)).toEqual(expected)
+
+    const limited = await parquetQuery({ file, orderBy: 'c_first_name', rowStart: 60, rowEnd: 70 })
+    expect(limited.map(row => row.c_first_name)).toEqual(expected.slice(60, 70))
+
+    const filter = { c_customer_sk: { $gt: 0 } }
+    const filtered = await parquetQuery({ file, filter, orderBy: 'c_first_name' })
+    expect(filtered.map(row => row.c_first_name)).toEqual(expected)
+  })
+
+  it('sorts NaN after numbers and before nulls', async () => {
+    const file = await asyncBufferFromFile('test/files/float16_nonzeros_and_nans.parquet')
+    const rows = await parquetQuery({ file, orderBy: 'x' })
+    expect(rows.map(row => row.x)).toEqual([-2, -1, 0, -0, 1, 2, NaN, null])
+  })
+
   it('skips unselected row groups when sorting', async () => {
     const file = countingBuffer(await asyncBufferFromFile('test/files/alpha.parquet'))
     const metadata = await parquetMetadataAsync(file)
