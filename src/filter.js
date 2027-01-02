@@ -1,5 +1,5 @@
 /**
- * @import {BloomFilter, ColumnPageStats, PageRanges, ParquetQueryFilter, RowGroup, SchemaElement} from '../src/types.js'
+ * @import {BloomFilter, ColumnOrder, ColumnPageStats, PageRanges, ParquetQueryFilter, RowGroup, SchemaElement} from '../src/types.js'
  */
 
 import { hashParquetValue, sbbfContains } from './bloom.js'
@@ -109,19 +109,20 @@ function matchesIn(value, targets, strict) {
  * @param {boolean} [options.strict]
  * @param {Record<string, BloomFilter>} [options.bloomFilters] keyed by filter path
  * @param {Record<string, SchemaElement>} [options.schemaElements] keyed by physical leaf path
+ * @param {ColumnOrder[]} [options.columnOrders] FileMetaData.column_orders, one per physical column
  * @returns {boolean} true if the row group can be skipped
  */
-export function canSkipRowGroup({ rowGroup, physicalColumns, filter, strict = true, bloomFilters, schemaElements }) {
+export function canSkipRowGroup({ rowGroup, physicalColumns, filter, strict = true, bloomFilters, schemaElements, columnOrders }) {
   if (!filter) return false
 
   // Handle logical operators
   if ('$and' in filter && Array.isArray(filter.$and)) {
     // For AND, we can skip if ANY condition allows skipping
-    return filter.$and.some(subFilter => canSkipRowGroup({ rowGroup, physicalColumns, filter: subFilter, strict, bloomFilters, schemaElements }))
+    return filter.$and.some(subFilter => canSkipRowGroup({ rowGroup, physicalColumns, filter: subFilter, strict, bloomFilters, schemaElements, columnOrders }))
   }
   if ('$or' in filter && Array.isArray(filter.$or)) {
     // For OR, we can skip only if ALL conditions allow skipping
-    return filter.$or.every(subFilter => canSkipRowGroup({ rowGroup, physicalColumns, filter: subFilter, strict, bloomFilters, schemaElements }))
+    return filter.$or.every(subFilter => canSkipRowGroup({ rowGroup, physicalColumns, filter: subFilter, strict, bloomFilters, schemaElements, columnOrders }))
   }
   if ('$nor' in filter && Array.isArray(filter.$nor)) {
     // For NOR, we can skip if none of the conditions allow skipping
@@ -142,7 +143,9 @@ export function canSkipRowGroup({ rowGroup, physicalColumns, filter, strict = tr
     const useDeprecated = hasSignedSortOrder(element)
     const minVal = min_value !== undefined ? min_value : useDeprecated ? min : undefined
     const maxVal = max_value !== undefined ? max_value : useDeprecated ? max : undefined
-    const haveStats = minVal !== undefined && maxVal !== undefined
+    // min/max written under a column order this reader does not know must be ignored
+    const knownOrder = columnOrders?.[columnIndex] !== 'UNDEFINED'
+    const haveStats = knownOrder && minVal !== undefined && maxVal !== undefined
 
     const bloom = bloomFilters?.[field]
     const matchingNulls = matchFilter({ value: null }, { value: condition }, strict) &&

@@ -100,5 +100,9 @@
     }
   ],
   "created_by": "parquet-cpp-arrow version 14.0.2",
+  "column_orders": [
+    "TYPE_DEFINED_ORDER",
+    "TYPE_DEFINED_ORDER"
+  ],
   "metadata_length": 498
 }
