@@ -703,4 +703,11 @@ describe('parquetRead', () => {
         .rejects.toThrow('simulated async page failure')
     })
   })
+
+  it('does not prune with statistics under an unrecognized logical type', async () => {
+    // INT32 column with LogicalType field 50 and bounds 1..10 that leave out -3
+    const file = await asyncBufferFromFile('test/files/unknown_logical_type.parquet')
+    expect(await parquetReadObjects({ file, filter: { c: { $lt: 0 } } })).toEqual([{ c: -3 }])
+    expect(await parquetReadObjects({ file, filter: { c: { $eq: -3 } } })).toEqual([{ c: -3 }])
+  })
 })

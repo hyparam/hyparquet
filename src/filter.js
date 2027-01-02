@@ -142,7 +142,7 @@ export function canSkipRowGroup({ rowGroup, physicalColumns, filter, strict = tr
     const useDeprecated = hasSignedSortOrder(element)
     const minVal = min_value !== undefined ? min_value : useDeprecated ? min : undefined
     const maxVal = max_value !== undefined ? max_value : useDeprecated ? max : undefined
-    const haveStats = minVal !== undefined && maxVal !== undefined
+    const haveStats = !hasUnknownLogicalType(element) && minVal !== undefined && maxVal !== undefined
 
     const bloom = bloomFilters?.[field]
     const matchingNulls = matchFilter({ value: null }, { value: condition }, strict) &&
@@ -163,6 +163,19 @@ export function canSkipRowGroup({ rowGroup, physicalColumns, filter, strict = tr
   }
 
   return false
+}
+
+/**
+ * A logical type that this reader does not recognize. The spec says to read such
+ * a column by its physical type and to ignore its column order, so its min/max
+ * statistics cannot be compared and must not be used.
+ *
+ * @param {SchemaElement} [element]
+ * @returns {boolean} true if the logical type is set but unrecognized
+ */
+export function hasUnknownLogicalType(element) {
+  const logicalType = element?.logical_type
+  return logicalType !== undefined && !('type' in logicalType)
 }
 
 /**
@@ -345,7 +358,7 @@ export function filterPageRanges(filter, columnPages, groupRows, strict = true) 
   let result
   for (const [field, condition] of Object.entries(filter)) {
     const pages = columnPages[field]
-    if (!pages) continue
+    if (!pages || hasUnknownLogicalType(pages.element)) continue
     const nullCanMatch = matchesNull(condition, strict)
     /** @type {PageRanges} */
     const keep = []

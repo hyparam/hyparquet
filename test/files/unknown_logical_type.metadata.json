@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "schema": [
+    {
+      "name": "schema",
+      "num_children": 1
+    },
+    {
+      "type": "INT32",
+      "repetition_type": "OPTIONAL",
+      "name": "c",
+      "logical_type": {
+        "field_50": {}
+      }
+    }
+  ],
+  "num_rows": 5,
+  "row_groups": [
+    {
+      "columns": [
+        {
+          "file_offset": 0,
+          "meta_data": {
+            "type": "INT32",
+            "encodings": [
+              "PLAIN",
+              "RLE"
+            ],
+            "path_in_schema": [
+              "c"
+            ],
+            "codec": "UNCOMPRESSED",
+            "num_values": 5,
+            "total_uncompressed_size": 39,
+            "total_compressed_size": 39,
+            "data_page_offset": 4,
+            "statistics": {
+              "null_count": 1,
+              "max_value": 10,
+              "min_value": 1
+            }
+          }
+        }
+      ],
+      "total_byte_size": 39,
+      "num_rows": 5
+    }
+  ],
+  "created_by": "craft",
+  "metadata_length": 93
+}
