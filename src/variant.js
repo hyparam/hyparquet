@@ -58,29 +58,30 @@ function decodeTypedValue(typedValue, metadata, parsers) {
 
   // Handle {typed_value, value} wrapper - unwrap and recurse
   if (typedValue && typeof typedValue === 'object' && !Array.isArray(typedValue) && !(typedValue instanceof Uint8Array)) {
-    if ('typed_value' in typedValue && typedValue.typed_value !== null && typedValue.typed_value !== undefined) {
-      return decodeTypedValue(typedValue.typed_value, metadata, parsers)
-    }
-    if ('value' in typedValue && typedValue.value instanceof Uint8Array) {
-      return readVariant(makeReader(typedValue.value), metadata, parsers)
-    }
-    if ('typed_value' in typedValue || 'value' in typedValue) {
-      // both null/missing → field is null
-      return null
+    if (isWrapper(typedValue)) {
+      const { typed_value, value } = typedValue
+      const residual = value instanceof Uint8Array ? readVariant(makeReader(value), metadata, parsers) : undefined
+      if (isMissing(typed_value)) {
+        // both null/missing → field is null
+        return residual ?? null
+      }
+      const shredded = decodeTypedValue(typed_value, metadata, parsers)
+      // partially shredded object: unshredded fields are in value
+      if (isPlainObject(shredded) && isPlainObject(residual)) {
+        return { ...residual, ...shredded }
+      }
+      return shredded
     }
     // Shredded object: each field value gets decoded
     /** @type {Record<string, any>} */
     const result = {}
     for (const [key, field] of Object.entries(typedValue)) {
       if (!metadata.dictionary.includes(key)) continue
+      // a field with neither value nor typed_value is missing from the object
+      if (isWrapper(field) && isMissing(field.value) && isMissing(field.typed_value)) continue
       result[key] = decodeTypedValue(field, metadata, parsers)
     }
     return result
-  }
-
-  // Uint8Array: decode as binary variant
-  if (typedValue instanceof Uint8Array) {
-    return readVariant(makeReader(typedValue), metadata, parsers)
   }
 
   // Arrays
@@ -88,7 +89,35 @@ function decodeTypedValue(typedValue, metadata, parsers) {
     return typedValue.map(element => decodeTypedValue(element, metadata, parsers))
   }
 
+  // Primitive typed_value, including binary (Variant BINARY, not encoded Variant bytes)
   return typedValue
+}
+
+/**
+ * @param {any} value
+ * @returns {boolean}
+ */
+function isMissing(value) {
+  return value === null || value === undefined
+}
+
+/**
+ * Whether an object is a {value, typed_value} shredding wrapper.
+ *
+ * @param {any} obj
+ * @returns {boolean}
+ */
+function isWrapper(obj) {
+  return obj && typeof obj === 'object' && !Array.isArray(obj) && !(obj instanceof Uint8Array) && !(obj instanceof Date) &&
+    ('typed_value' in obj || 'value' in obj)
+}
+
+/**
+ * @param {any} obj
+ * @returns {boolean}
+ */
+function isPlainObject(obj) {
+  return obj !== null && typeof obj === 'object' && !Array.isArray(obj) && !(obj instanceof Uint8Array) && !(obj instanceof Date)
 }
 
 /**
