@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "schema": [
+    {
+      "name": "AvroSingleFieldGroupInList",
+      "num_children": 1
+    },
+    {
+      "repetition_type": "OPTIONAL",
+      "name": "single_element_groups",
+      "num_children": 1,
+      "converted_type": "LIST"
+    },
+    {
+      "repetition_type": "REPEATED",
+      "name": "array",
+      "num_children": 1
+    },
+    {
+      "type": "INT64",
+      "repetition_type": "REQUIRED",
+      "name": "count"
+    }
+  ],
+  "num_rows": 1,
+  "row_groups": [
+    {
+      "columns": [
+        {
+          "file_offset": 4,
+          "meta_data": {
+            "type": "INT64",
+            "encodings": [
+              "PLAIN",
+              "RLE"
+            ],
+            "path_in_schema": [
+              "single_element_groups",
+              "array",
+              "count"
+            ],
+            "codec": "UNCOMPRESSED",
+            "num_values": 2,
+            "total_uncompressed_size": 70,
+            "total_compressed_size": 70,
+            "data_page_offset": 4,
+            "statistics": {
+              "max": 2345,
+              "min": 1234,
+              "null_count": 0
+            }
+          }
+        }
+      ],
+      "total_byte_size": 70,
+      "num_rows": 1
+    }
+  ],
+  "created_by": "parquet-mr version 1.6.0rc3 (build d4d5a07ec9bd262ca1e93c309f1d7d4a74ebda4c)",
+  "metadata_length": 263
+}

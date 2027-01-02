@@ -128,6 +128,21 @@ export function isListLike(schema) {
 }
 
 /**
+ * Check if the repeated group of a list-like column is itself the list element.
+ * Backward-compatibility rule 4 for LIST: a repeated group with one field that is
+ * named `array` or `<list name>_tuple` is the element, not a middle level.
+ *
+ * @param {SchemaTree} schema list-like column
+ * @returns {boolean} true if the repeated group is the element
+ */
+export function isListElementGroup(schema) {
+  const repeated = schema.children[0]
+  if (!repeated.children.length) return false
+  const { name } = repeated.element
+  return name === 'array' || name === `${schema.element.name}_tuple`
+}
+
+/**
  * Check if a column is map-like.
  *
  * @param {SchemaTree} schema
@@ -140,7 +155,8 @@ export function isMapLike(schema) {
   if (schema.children.length > 1) return false
 
   const firstChild = schema.children[0]
-  if (firstChild.children.length !== 2) return false
+  // the value field may be omitted, which makes a map with all null values
+  if (firstChild.children.length < 1 || firstChild.children.length > 2) return false
   if (firstChild.element.repetition_type !== 'REPEATED') return false
 
   const keyChild = firstChild.children.find(child => child.element.name === 'key')
